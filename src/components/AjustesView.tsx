@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Compass,
+  Eye,
+  EyeOff,
   History,
   KeyRound,
   LogOut,
@@ -41,7 +43,6 @@ interface AjustesViewProps {
   onUpdatePassword?: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   modeSwitcher?: {
     title: string;
-    description: string;
     buttonLabel: string;
     onSwitch: () => void;
   };
@@ -91,6 +92,7 @@ export function AjustesView({
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
   const [updatingPwd, setUpdatingPwd] = useState(false);
   const [pwdFeedback, setPwdFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
@@ -99,7 +101,35 @@ export function AjustesView({
   const [reloadFeedback, setReloadFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
+  const remoteSnapshotKey = useMemo(
+    () =>
+      JSON.stringify({
+        branchId,
+        allowOperatorReprint: Boolean(settings.allowOperatorReprint),
+        branchDisplayName: settings.branchDisplayName ?? '',
+        branchAddress: settings.branchAddress ?? '',
+        businessName: settings.businessName,
+        branchPhone: settings.branchPhone,
+        scheduleText: settings.scheduleText,
+        ticketFooter: settings.ticketFooter,
+        defaultPaperWidth: settings.defaultPaperWidth,
+        catalog: catalog.map((item) => [item.id, item.priceCents, Boolean(item.pricePendingConfirmation)]),
+      }),
+    [branchId, settings, catalog],
+  );
+  const lastBranchRef = useRef(branchId);
+  const lastSnapshotKeyRef = useRef(remoteSnapshotKey);
+
   useEffect(() => {
+    if (lastBranchRef.current !== branchId) {
+      lastBranchRef.current = branchId;
+      setFeedback(null);
+      setReloadFeedback(null);
+    }
+    if (lastSnapshotKeyRef.current === remoteSnapshotKey) {
+      return;
+    }
+    lastSnapshotKeyRef.current = remoteSnapshotKey;
     setPriceDrafts(
       Object.fromEntries(catalog.map((item) => [item.id, (item.priceCents / 100).toFixed(2)])),
     );
@@ -114,8 +144,7 @@ export function AjustesView({
     setScheduleText(settings.scheduleText);
     setTicketFooter(settings.ticketFooter);
     setPaperWidth(settings.defaultPaperWidth);
-    setFeedback(null);
-  }, [branchId, settings, catalog]);
+  }, [branchId, remoteSnapshotKey, settings, catalog]);
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
@@ -128,7 +157,7 @@ export function AjustesView({
       if (parsedCents === null || parsedCents < 100) {
         setFeedback({
           type: 'error',
-          text: `Captura un precio válido en MXN para "${item.name}" (mínimo $1.00).`,
+          text: `Escribe un precio válido para "${item.name}" (mínimo $1.00).`,
         });
         return;
       }
@@ -157,12 +186,12 @@ export function AjustesView({
         defaultPaperWidth: paperWidth,
       });
       if (!result.ok) {
-        setFeedback({ type: 'error', text: result.error ?? 'No se pudieron guardar los ajustes.' });
+        setFeedback({ type: 'error', text: result.error ?? 'No se pudieron guardar los cambios.' });
         return;
       }
       setFeedback({
         type: 'success',
-        text: `Tarifas y ficha actualizadas para ${branchName}. Las órdenes previas conservan su precio original.`,
+        text: `Cambios guardados para ${branchName}.`,
       });
     } finally {
       setSaving(false);
@@ -175,11 +204,11 @@ export function AjustesView({
     const cleanName = newProdName.trim();
     const parsedCents = parsePesosToCents(newProdPrice);
     if (!cleanName) {
-      setFeedback({ type: 'error', text: 'Captura el nombre del nuevo servicio o producto.' });
+      setFeedback({ type: 'error', text: 'Escribe el nombre del servicio o producto.' });
       return;
     }
     if (parsedCents === null || parsedCents < 100) {
-      setFeedback({ type: 'error', text: 'Captura un precio válido en MXN (mínimo $1.00).' });
+      setFeedback({ type: 'error', text: 'Escribe un precio válido en pesos (mínimo $1.00).' });
       return;
     }
     const id = `prod-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'item'}-${Date.now().toString(36).slice(-4)}`;
@@ -206,9 +235,16 @@ export function AjustesView({
       setNewProdPrice('');
       setNewProdRequiresMachine(false);
       setShowNewProduct(false);
-      setFeedback({ type: 'success', text: `Producto "${cleanName}" agregado al catálogo de ${branchName}.` });
+      setFeedback({ type: 'success', text: `"${cleanName}" agregado a ${branchName}.` });
     } finally {
       setSaving(false);
+    }
+  }
+
+  function handleNewProductKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void handleAddProduct();
     }
   }
 
@@ -217,7 +253,7 @@ export function AjustesView({
     if (!onUpdatePassword || updatingPwd) return;
     setPwdFeedback(null);
     if (newPassword.length < 8) {
-      setPwdFeedback({ type: 'error', text: 'La nueva contraseña debe tener al menos 8 caracteres.' });
+      setPwdFeedback({ type: 'error', text: 'Usa al menos 8 caracteres.' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -228,12 +264,12 @@ export function AjustesView({
     try {
       const res = await onUpdatePassword(newPassword);
       if (!res.ok) {
-        setPwdFeedback({ type: 'error', text: res.error ?? 'No se pudo actualizar la contraseña.' });
+        setPwdFeedback({ type: 'error', text: res.error ?? 'No se pudo cambiar la contraseña.' });
         return;
       }
       setNewPassword('');
       setConfirmPassword('');
-      setPwdFeedback({ type: 'success', text: 'Contraseña actualizada correctamente.' });
+      setPwdFeedback({ type: 'success', text: 'Contraseña actualizada.' });
     } finally {
       setUpdatingPwd(false);
     }
@@ -246,13 +282,13 @@ export function AjustesView({
     try {
       const result = await onReload();
       if (result === 'updated') {
-        setReloadFeedback({ type: 'success', text: 'Datos actualizados desde Supabase.' });
+        setReloadFeedback({ type: 'success', text: 'Datos al día.' });
       } else {
         setReloadFeedback({
           type: 'error',
           text: result === 'partial'
-            ? 'Algunos datos no se pudieron actualizar. Conservamos los últimos datos disponibles.'
-            : 'No se pudieron actualizar los datos. Revisa la conexión e inténtalo de nuevo.',
+            ? 'Algunos datos no se actualizaron; seguimos con los últimos guardados.'
+            : 'Sin respuesta del servidor. Revisa tu conexión.',
         });
       }
     } finally {
@@ -264,14 +300,7 @@ export function AjustesView({
     <div style={{ display: 'grid', gap: 15 }} data-tour="settings-panel">
       {modeSwitcher && (
         <section className="card mode-switcher-card">
-          <div>
-            <h2 className="card-title" style={{ marginBottom: 4 }}>
-              <span>{modeSwitcher.title}</span>
-            </h2>
-            <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-              {modeSwitcher.description}
-            </p>
-          </div>
+          <h2 className="card-title" style={{ margin: 0 }}>{modeSwitcher.title}</h2>
           <button type="button" className="btn btn-primary" onClick={modeSwitcher.onSwitch}>
             {modeSwitcher.buttonLabel}
           </button>
@@ -289,7 +318,7 @@ export function AjustesView({
 
       {!isSupervisor && (
         <div className="alert alert-info">
-          Tu cuenta opera como <strong>Caja</strong> en {branchName}. La edición de precios, catálogo y permisos está reservada para <strong>Supervisión</strong>.
+          Tu cuenta es de <strong>Caja</strong> en {branchName}. Precios y permisos solo los cambia <strong>Supervisión</strong>.
         </div>
       )}
 
@@ -298,31 +327,28 @@ export function AjustesView({
           <h2 className="card-title">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <Tag size={18} aria-hidden="true" />
-              Catálogo, tarifas y comprobantes · {branchName}
-            </span>
-            <span className={`badge ${isSupervisor ? 'badge-success' : 'badge-warning'}`}>
-              {isSupervisor ? 'Editable' : 'Solo lectura'}
+              Precios y ticket · {branchName}
             </span>
           </h2>
 
           <div className="catalog-settings-list">
             {catalog.map((item) => (
               <div key={item.id} className="catalog-setting-row">
-                <div className="catalog-setting-top">
-                  <div>
+                <div className="catalog-setting-top" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ minWidth: 0, flex: '1 1 180px' }}>
                     <strong>{item.name}</strong>
                     {!confirmedFlags[item.id] && (
-                      <span
-                        className="badge badge-warning"
-                        style={{ marginLeft: 8 }}
-                        title="Precio de referencia provisional: márcalo como confirmado cuando Dirección valide la tarifa final."
+                      <small
+                        className="muted"
+                        style={{ display: 'block', fontSize: '0.76rem' }}
+                        title="Tarifa provisional hasta que Dirección confirme el precio final."
                       >
-                        Precio referencial · Por confirmar
-                      </span>
+                        Por confirmar
+                      </small>
                     )}
                   </div>
                   <div className="split-amount-wrap">
-                    <span>$</span>
+                    <span aria-hidden="true">$</span>
                     <input
                       aria-label={`Precio de ${item.name} MXN`}
                       className="input input-sm"
@@ -344,7 +370,7 @@ export function AjustesView({
                         setConfirmedFlags((prev) => ({ ...prev, [item.id]: event.target.checked }))
                       }
                     />
-                    Precio confirmado para operación
+                    Precio confirmado
                   </label>
                 )}
               </div>
@@ -352,7 +378,7 @@ export function AjustesView({
           </div>
 
           <small className="muted" style={{ display: 'block', marginBottom: 14 }}>
-            Los cambios aplican únicamente a nuevas órdenes en {branchName}; los folios previos conservan el precio capturado al venderse. Los precios marcados como referenciales pueden confirmarse arriba con la casilla correspondiente.
+            Aplica solo a órdenes nuevas en {branchName}; las anteriores conservan su precio.
           </small>
 
           {isSupervisor && (
@@ -364,35 +390,39 @@ export function AjustesView({
                 onClick={() => setShowNewProduct((prev) => !prev)}
               >
                 <Plus size={15} aria-hidden="true" />
-                {showNewProduct ? 'Cerrar nuevo producto' : 'Agregar nuevo servicio / producto'}
+                {showNewProduct ? 'Cerrar' : 'Agregar servicio o producto'}
               </button>
 
               {showNewProduct && (
                 <div className="quick-customer-box" style={{ marginTop: 10 }}>
                   <div className="quick-customer-inputs">
                     <input
+                      aria-label="Nombre del nuevo servicio o producto"
                       className="input input-sm"
                       placeholder="Nombre (ej. Suavizante 1L) *"
                       value={newProdName}
                       onChange={(e) => setNewProdName(e.target.value)}
+                      onKeyDown={handleNewProductKeyDown}
                       maxLength={80}
                     />
                     <input
+                      aria-label="Precio en MXN del nuevo servicio o producto"
                       className="input input-sm"
                       inputMode="decimal"
                       placeholder="Precio MXN (ej. 25.00) *"
                       value={newProdPrice}
                       onChange={(e) => setNewProdPrice(e.target.value)}
+                      onKeyDown={handleNewProductKeyDown}
                     />
                   </div>
-                  <div className="quick-customer-actions">
+                  <div className="quick-customer-actions" style={{ flexWrap: 'wrap', gap: 8 }}>
                     <label className="checkbox-row" style={{ minHeight: 36, padding: '4px 10px' }}>
                       <input
                         type="checkbox"
                         checked={newProdRequiresMachine}
                         onChange={(e) => setNewProdRequiresMachine(e.target.checked)}
                       />
-                      Requiere asignar lavadora/secadora
+                      Ocupa lavadora o secadora
                     </label>
                     <button
                       type="button"
@@ -400,7 +430,7 @@ export function AjustesView({
                       disabled={saving}
                       onClick={() => void handleAddProduct()}
                     >
-                      Agregar al catálogo
+                      Agregar
                     </button>
                   </div>
                 </div>
@@ -409,7 +439,7 @@ export function AjustesView({
           )}
 
           <div className="field">
-            <label htmlFor="settings-branch-display-name">Nombre visible de la sucursal</label>
+            <label htmlFor="settings-branch-display-name">Nombre de la sucursal</label>
             <input
               id="settings-branch-display-name"
               className="input"
@@ -435,7 +465,7 @@ export function AjustesView({
           </div>
 
           <div className="field">
-            <label htmlFor="settings-business-name">Nombre comercial en el ticket</label>
+            <label htmlFor="settings-business-name">Nombre en el ticket</label>
             <input
               id="settings-business-name"
               className="input"
@@ -448,7 +478,7 @@ export function AjustesView({
           </div>
 
           <div className="field">
-            <label htmlFor="settings-branch-phone">Teléfono de la sucursal (en ticket)</label>
+            <label htmlFor="settings-branch-phone">Teléfono en el ticket</label>
             <input
               id="settings-branch-phone"
               className="input"
@@ -461,7 +491,7 @@ export function AjustesView({
           </div>
 
           <div className="field">
-            <label htmlFor="settings-schedule">Horario mostrado en el ticket</label>
+            <label htmlFor="settings-schedule">Horario en el ticket</label>
             <input
               id="settings-schedule"
               className="input"
@@ -473,26 +503,32 @@ export function AjustesView({
           </div>
 
           <div className="field">
-            <label>Tamaño de rollo térmico predeterminado</label>
-            <div className="ticket-width-group">
+            <label id="settings-paper-width-label">Rollo térmico</label>
+            <div
+              className="ticket-width-group"
+              role="group"
+              aria-labelledby="settings-paper-width-label"
+            >
               <button
                 type="button"
                 disabled={!isSupervisor}
+                aria-pressed={paperWidth === '80mm'}
                 className={`seg-btn ${paperWidth === '80mm' ? 'active' : ''}`}
                 style={{ minHeight: 44, fontSize: '0.86rem' }}
                 onClick={() => setPaperWidth('80mm')}
               >
-                <Printer size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                <Printer size={15} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
                 80 mm (Estándar)
               </button>
               <button
                 type="button"
                 disabled={!isSupervisor}
+                aria-pressed={paperWidth === '58mm'}
                 className={`seg-btn ${paperWidth === '58mm' ? 'active' : ''}`}
                 style={{ minHeight: 44, fontSize: '0.86rem' }}
                 onClick={() => setPaperWidth('58mm')}
               >
-                <Printer size={15} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                <Printer size={15} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
                 58 mm (Compacto)
               </button>
             </div>
@@ -505,11 +541,11 @@ export function AjustesView({
               checked={allowOperatorReprint}
               onChange={(event) => setAllowOperatorReprint(event.target.checked)}
             />
-            Permitir que Caja reimprima comprobantes ya emitidos
+            Permitir que Caja reimprima tickets
           </label>
 
           <div className="field">
-            <label htmlFor="settings-footer">Mensaje al pie del ticket</label>
+            <label htmlFor="settings-footer">Pie del ticket</label>
             <input
               id="settings-footer"
               className="input"
@@ -522,8 +558,8 @@ export function AjustesView({
 
           {isSupervisor && (
             <button type="submit" className="btn btn-primary btn-full" disabled={saving}>
-              <Save size={17} />
-              {saving ? 'Guardando…' : `Guardar ajustes de ${branchName}`}
+              <Save size={17} aria-hidden="true" />
+              {saving ? 'Guardando…' : `Guardar cambios de ${branchName}`}
             </button>
           )}
         </form>
@@ -537,26 +573,32 @@ export function AjustesView({
               </span>
             </h2>
             <p className="muted" style={{ marginTop: 0 }}>
-              Elige la paleta de color del sistema para adaptarla a la identidad de tu lavandería.
+              Elige el color del panel.
             </p>
-            <div className="segmented">
+            <div className="segmented" role="group" aria-label="Apariencia de marca">
               <button
                 type="button"
+                aria-pressed={theme === 'green'}
                 className={`seg-btn ${theme === 'green' ? 'active' : ''}`}
                 onClick={() => onSetTheme('green')}
               >
                 <span className="theme-swatch green" style={{ marginRight: 7 }} aria-hidden="true" />
                 Verde
-                {theme === 'green' && <Check size={15} style={{ marginLeft: 6, verticalAlign: 'text-bottom' }} />}
+                {theme === 'green' && (
+                  <Check size={15} aria-hidden="true" style={{ marginLeft: 6, verticalAlign: 'text-bottom' }} />
+                )}
               </button>
               <button
                 type="button"
+                aria-pressed={theme === 'blue'}
                 className={`seg-btn ${theme === 'blue' ? 'active' : ''}`}
                 onClick={() => onSetTheme('blue')}
               >
                 <span className="theme-swatch blue" style={{ marginRight: 7 }} aria-hidden="true" />
                 Azul Horeb
-                {theme === 'blue' && <Check size={15} style={{ marginLeft: 6, verticalAlign: 'text-bottom' }} />}
+                {theme === 'blue' && (
+                  <Check size={15} aria-hidden="true" style={{ marginLeft: 6, verticalAlign: 'text-bottom' }} />
+                )}
               </button>
             </div>
           </section>
@@ -565,29 +607,35 @@ export function AjustesView({
             <h2 className="card-title">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 {isSupervisor ? <ShieldCheck size={18} aria-hidden="true" /> : <UserCheck size={18} aria-hidden="true" />}
-                Sesión y sincronización
+                Cuenta y práctica
               </span>
-              <span className="badge badge-info">{isSupervisor ? 'Supervisión' : 'Caja'}</span>
             </h2>
             <p className="muted" style={{ marginTop: 0 }}>
-              {userEmail && (
+              {userEmail ? (
                 <>
-                  Cuenta activa: <strong>{userEmail}</strong>
+                  <strong>{userEmail}</strong> · {isSupervisor ? 'Supervisión' : 'Caja'}
                   <br />
                 </>
+              ) : (
+                <>Rol: <strong>{isSupervisor ? 'Supervisión' : 'Caja'}</strong><br /></>
               )}
               {isOnline
-                ? <>Conectado con <strong>{branchName}</strong>. El panel se actualiza automáticamente.</>
-                : <>Sin conexión con el servidor. Se muestran los últimos datos disponibles de <strong>{branchName}</strong>.</>}
+                ? <>En línea con {branchName}.</>
+                : <>Sin conexión; ves los últimos datos guardados de {branchName}.</>}
             </p>
             {reloadFeedback && (
               <div className={`alert alert-${reloadFeedback.type}`} role={reloadFeedback.type === 'error' ? 'alert' : 'status'}>
                 {reloadFeedback.text}
               </div>
             )}
-            <div className="order-actions">
-              <button type="button" className="btn btn-secondary" onClick={onStartTour}>
-                <Compass size={16} />
+            <div className="order-actions" style={{ flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                data-tour-id="ajustes-manual-btn"
+                onClick={onStartTour}
+              >
+                <Compass size={16} aria-hidden="true" />
                 Manual interactivo
               </button>
               <button
@@ -596,11 +644,11 @@ export function AjustesView({
                 disabled={reloading}
                 onClick={() => void handleReload()}
               >
-                <RefreshCw size={16} />
+                <RefreshCw size={16} aria-hidden="true" />
                 {reloading ? 'Actualizando…' : 'Actualizar datos'}
               </button>
               <button type="button" className="btn btn-danger" onClick={onSignOut}>
-                <LogOut size={16} />
+                <LogOut size={16} aria-hidden="true" />
                 Cerrar sesión
               </button>
             </div>
@@ -611,7 +659,7 @@ export function AjustesView({
               <h2 className="card-title">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <KeyRound size={18} aria-hidden="true" />
-                  Seguridad de cuenta y accesos
+                  Cambiar contraseña
                 </span>
               </h2>
               {pwdFeedback && (
@@ -620,22 +668,35 @@ export function AjustesView({
                 </div>
               )}
               <form onSubmit={handlePasswordUpdate} style={{ display: 'grid', gap: 10 }}>
-                <label className="field" style={{ marginBottom: 0 }}>
-                  Nueva contraseña (mínimo 8 caracteres)
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="settings-new-password">Nueva contraseña (mínimo 8 caracteres)</label>
+                  <div className="password-input-wrap">
+                    <input
+                      id="settings-new-password"
+                      type={showPasswords ? 'text' : 'password'}
+                      className="input"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      minLength={8}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="password-toggle-btn"
+                      aria-pressed={showPasswords}
+                      aria-label={showPasswords ? 'Ocultar contraseñas' : 'Ver contraseñas'}
+                      onClick={() => setShowPasswords((prev) => !prev)}
+                    >
+                      {showPasswords ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="settings-confirm-password">Confirmar contraseña</label>
                   <input
-                    type="password"
-                    className="input"
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    minLength={8}
-                    required
-                  />
-                </label>
-                <label className="field" style={{ marginBottom: 0 }}>
-                  Confirmar contraseña
-                  <input
-                    type="password"
+                    id="settings-confirm-password"
+                    type={showPasswords ? 'text' : 'password'}
                     className="input"
                     autoComplete="new-password"
                     value={confirmPassword}
@@ -643,13 +704,13 @@ export function AjustesView({
                     minLength={8}
                     required
                   />
-                </label>
+                </div>
                 <button type="submit" className="btn btn-secondary btn-sm" disabled={updatingPwd}>
-                  {updatingPwd ? 'Actualizando…' : 'Actualizar mi contraseña'}
+                  {updatingPwd ? 'Guardando…' : 'Guardar contraseña'}
                 </button>
               </form>
               <small className="muted" style={{ display: 'block', marginTop: 10 }}>
-                El alta de nuevas cuentas de empleados y asignación de roles por sucursal (<code>horeb_memberships</code>) se gestiona desde Supabase Auth por seguridad.
+                Altas de empleados y permisos (<code>horeb_memberships</code>) se hacen directo en Supabase Auth.
               </small>
             </section>
           )}
@@ -658,12 +719,12 @@ export function AjustesView({
             <h2 className="card-title">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <History size={18} aria-hidden="true" />
-                Auditoría reciente · {branchName}
+                Cambios recientes · {branchName}
               </span>
             </h2>
             {auditLogs.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>
-                Aún no hay cambios de precios, confirmaciones externas o reimpresiones registradas en {branchName}.
+                Sin cambios de precios o reimpresiones en {branchName}.
               </p>
             ) : (
               <div className="audit-list">

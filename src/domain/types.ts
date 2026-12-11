@@ -266,7 +266,7 @@ export interface NightClosingReport {
   shiftNumber: number | null;
   wasAutoClosed: boolean;
   expectedCashCents: number;
-  countedCashCents: number;
+  countedCashCents: number | null;
   confirmedCardCents: number;
   confirmedTransferCents: number;
   pendingTransferCents: number;
@@ -281,8 +281,8 @@ export interface NightClosingReport {
 
 export interface ShiftClosingSummary {
   expectedCashCents: number;
-  countedCashCents: number;
-  differenceCents: number;
+  countedCashCents: number | null;
+  differenceCents: number | null;
   confirmedCardCents: number;
   confirmedTransferCents: number;
   pendingBalanceCents: number;

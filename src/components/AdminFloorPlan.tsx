@@ -129,6 +129,7 @@ export function AdminFloorPlan({
   const [kindFilter, setKindFilter] = useState<'todos' | MachineKind>('todos');
   const [selectedMachineId, setSelectedMachineId] = useState<string | null>(null);
   const [reasonDraft, setReasonDraft] = useState('');
+  const [pendingAction, setPendingAction] = useState<'offline' | 'delete' | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [formBranch, setFormBranch] = useState<BranchId>(
     scopeBranch === 'all' ? branchIds[0] : scopeBranch,
@@ -174,6 +175,32 @@ export function AdminFloorPlan({
   const selectedOrder = selectedMachine?.currentOrderId
     ? state.orders.find((o) => o.id === selectedMachine.currentOrderId) ?? null
     : null;
+
+  function inspectMachine(machine: Machine) {
+    setSelectedMachineId(machine.id);
+    setPendingAction(null);
+    setReasonDraft('');
+    setFeedback(null);
+  }
+
+  async function removeMachine(machine: Machine) {
+    if (busy || pendingAction !== 'delete' || machine.status === 'en_uso') return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const result = await onDeleteMachine(machine.branchId, machine.id);
+      if (result.ok) {
+        setSelectedMachineId(null);
+        setFeedback({ type: 'success', text: 'Equipo ' + machine.code + ' eliminado.' });
+      } else {
+        setFeedback({ type: 'error', text: result.error ?? 'No se pudo eliminar el equipo.' });
+      }
+    } catch {
+      setFeedback({ type: 'error', text: 'No se pudo eliminar el equipo. Intenta de nuevo.' });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function openNewMachine() {
     setEditingId(undefined);
@@ -250,6 +277,7 @@ export function AdminFloorPlan({
         return;
       }
       setReasonDraft('');
+      setPendingAction(null);
       setFeedback({
         type: 'success',
         text:
@@ -268,10 +296,10 @@ export function AdminFloorPlan({
       <section className="card admin-floor-summary" data-tour-id="floor-summary">
         <div className="admin-floor-summary-top">
           <div>
-            <span className="admin-eyebrow">Ocupación operativa</span>
+            <span className="admin-eyebrow">Ocupación</span>
             <div className="admin-occupancy-headline">
               <strong>{occupancyPct}%</strong>
-              <span>en uso ahora ({inUseCount} de {totalCount - offlineCount} operativos)</span>
+              <span>en uso · {inUseCount} de {totalCount - offlineCount} equipos operativos</span>
             </div>
           </div>
           <div className="card-title-actions">
@@ -281,7 +309,7 @@ export function AdminFloorPlan({
               onClick={() => setShowThinq((prev) => !prev)}
             >
               <Activity size={15} aria-hidden="true" />
-              {showThinq ? 'Ocultar ThinQ' : 'Vista ThinQ'}
+              {showThinq ? 'Ocultar ThinQ' : 'ThinQ de prueba'}
             </button>
             <button type="button" data-tour-id="floor-add-machine-btn" className="btn btn-primary btn-sm" onClick={openNewMachine}>
               <Plus size={15} aria-hidden="true" /> Agregar equipo
@@ -358,7 +386,7 @@ export function AdminFloorPlan({
         </div>
       </section>
 
-      {feedback && (
+      {feedback && !selectedMachine && !showAddModal && (
         <div
           className={`alert alert-${feedback.type}`}
           role={feedback.type === 'error' ? 'alert' : 'status'}
@@ -397,7 +425,7 @@ export function AdminFloorPlan({
                   className="btn btn-secondary btn-sm"
                   onClick={() => onScopeBranchChange(bId)}
                 >
-                  Enfocar sucursal
+                  Ver sucursal
                 </button>
               )}
             </div>
@@ -405,7 +433,7 @@ export function AdminFloorPlan({
             {bTotal === 0 ? (
               <div className="empty-state-box">
                 <p className="muted" style={{ margin: 0 }}>
-                  Aún no hay equipos dados de alta en {bName}.
+                  Aún no hay equipos en {bName}.
                 </p>
                 <div className="order-actions" style={{ marginTop: 10 }}>
                   <button
@@ -441,13 +469,13 @@ export function AdminFloorPlan({
               </div>
             ) : bMachines.length === 0 ? (
               <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-                No hay equipos en {bName} que coincidan con los filtros activos.
+                Ningún equipo coincide con los filtros.
               </p>
             ) : (
               <div className="floor-zones">
                 {bWashers.length > 0 && (
                   <div className="floor-zone">
-                    <div className="floor-zone-label">Zona de Lavado</div>
+                    <div className="floor-zone-label">Lavadoras</div>
                     <div className="floor-tile-grid">
                       {bWashers.map((machine) => {
                         const elapsedMin =
@@ -465,10 +493,7 @@ export function AdminFloorPlan({
                             key={machine.id}
                             type="button"
                             className={`floor-tile status-${machine.status}`}
-                            onClick={() => {
-                              setSelectedMachineId(machine.id);
-                              setReasonDraft('');
-                            }}
+                            onClick={() => inspectMachine(machine)}
                           >
                             <div className="floor-tile-head">
                               <strong className="floor-tile-code">{machine.code}</strong>
@@ -493,7 +518,7 @@ export function AdminFloorPlan({
                                 </>
                               ) : (
                                 <>
-                                  <strong style={{ color: 'var(--success)' }}>Disponible</strong>
+                                  <strong>Disponible</strong>
                                   <small className="floor-tile-sub">{machine.cycles} ciclos</small>
                                 </>
                               )}
@@ -507,7 +532,7 @@ export function AdminFloorPlan({
 
                 {bDryers.length > 0 && (
                   <div className="floor-zone">
-                    <div className="floor-zone-label">Zona de Secado</div>
+                    <div className="floor-zone-label">Secadoras</div>
                     <div className="floor-tile-grid">
                       {bDryers.map((machine) => {
                         const elapsedMin =
@@ -525,10 +550,7 @@ export function AdminFloorPlan({
                             key={machine.id}
                             type="button"
                             className={`floor-tile status-${machine.status}`}
-                            onClick={() => {
-                              setSelectedMachineId(machine.id);
-                              setReasonDraft('');
-                            }}
+                            onClick={() => inspectMachine(machine)}
                           >
                             <div className="floor-tile-head">
                               <strong className="floor-tile-code">{machine.code}</strong>
@@ -553,7 +575,7 @@ export function AdminFloorPlan({
                                 </>
                               ) : (
                                 <>
-                                  <strong style={{ color: 'var(--success)' }}>Disponible</strong>
+                                  <strong>Disponible</strong>
                                   <small className="floor-tile-sub">{machine.cycles} ciclos</small>
                                 </>
                               )}
@@ -609,6 +631,13 @@ export function AdminFloorPlan({
       {selectedMachine && (
         <div
           className="orders-drawer-backdrop"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !busy && !e.defaultPrevented) {
+              e.stopPropagation();
+              setSelectedMachineId(null);
+              setShowAddModal(false);
+            }
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedMachineId(null);
           }}
@@ -624,6 +653,7 @@ export function AdminFloorPlan({
               <button
                 type="button"
                 className="btn btn-secondary btn-sm orders-drawer-close"
+                autoFocus
                 aria-label="Cerrar detalle"
                 onClick={() => setSelectedMachineId(null)}
               >
@@ -675,7 +705,7 @@ export function AdminFloorPlan({
               </div>
 
               {selectedOrder ? (
-                <div className="card" style={{ padding: 12, background: 'var(--surface-alt)' }}>
+                <div className="floor-assignment">
                   <span className="admin-eyebrow">Orden asignada</span>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
                     <strong>{selectedOrder.folio}</strong>
@@ -690,9 +720,7 @@ export function AdminFloorPlan({
                   </small>
                 </div>
               ) : (
-                <div className="card" style={{ padding: 10, background: 'var(--surface-alt)' }}>
-                  <small className="muted">Orden asignada: <strong>Sin orden asignada</strong></small>
-                </div>
+                <p className="floor-assignment muted">Sin orden asignada</p>
               )}
 
               {selectedMachine.status === 'fuera_de_servicio' && selectedMachine.outOfServiceReason && (
@@ -701,80 +729,53 @@ export function AdminFloorPlan({
                 </div>
               )}
 
-              <div style={{ display: 'grid', gap: 10 }}>
-                {selectedMachine.status === 'disponible' && (
+              {feedback && <div className={'alert alert-' + feedback.type} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.text}</div>}
+              <div className="floor-actions">
+                {pendingAction === 'offline' && selectedMachine.status === 'disponible' ? (
                   <>
-                    <label className="field" style={{ marginBottom: 0 }}>
-                      Motivo fuera de servicio (opcional)
-                      <input
-                        className="input"
-                        placeholder="Ej. Fuga en válvula / mantenimiento"
-                        value={reasonDraft}
-                        onChange={(e) => setReasonDraft(e.target.value)}
-                        maxLength={100}
-                      />
+                    <label className="field">
+                      Motivo (opcional)
+                      <input autoFocus className="input" placeholder="Ej. Fuga en válvula"
+                        value={reasonDraft} onChange={(e) => setReasonDraft(e.target.value)} maxLength={100} />
                     </label>
-                    <button
-                      type="button"
-                      className="btn btn-warning btn-full"
-                      disabled={busy}
-                      onClick={() => void handleStatusChange(selectedMachine, 'fuera_de_servicio', reasonDraft)}
-                    >
-                      <Wrench size={16} /> Marcar fuera de servicio
+                    <button type="button" className="btn btn-primary" disabled={busy}
+                      onClick={() => void handleStatusChange(selectedMachine, 'fuera_de_servicio', reasonDraft.trim() || undefined)}>
+                      Confirmar fuera de servicio
                     </button>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPendingAction(null)}>Cancelar</button>
+                  </>
+                ) : pendingAction === 'delete' && selectedMachine.status !== 'en_uso' ? (
+                  <>
+                    <strong>¿Eliminar {selectedMachine.code} de {getBranchDisplayName(state, selectedMachine.branchId)}?</strong>
+                    <button type="button" className="btn btn-secondary" autoFocus disabled={busy} onClick={() => setPendingAction(null)}>Cancelar</button>
+                    <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void removeMachine(selectedMachine)}>Confirmar eliminación</button>
+                  </>
+                ) : (
+                  <>
+                    {selectedMachine.status === 'disponible' ? (
+                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPendingAction('offline')}>
+                        <Wrench size={16} /> Poner fuera de servicio
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-primary" disabled={busy}
+                        onClick={() => void handleStatusChange(selectedMachine, 'disponible')}>
+                        {selectedMachine.status === 'en_uso'
+                          ? <><Unlock size={16} /> Liberar equipo manualmente</>
+                          : <><CheckCircle2 size={16} /> Marcar disponible</>}
+                      </button>
+                    )}
+                    <div className="order-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => openEditMachine(selectedMachine)}>
+                        <Edit3 size={14} /> Editar datos
+                      </button>
+                      {selectedMachine.status !== 'en_uso' && (
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setPendingAction('delete')}>
+                          <Trash2 size={14} /> Eliminar
+                        </button>
+                      )}
+                    </div>
                   </>
                 )}
-
-                {selectedMachine.status === 'fuera_de_servicio' && (
-                  <button
-                    type="button"
-                    className="btn btn-success btn-full"
-                    disabled={busy}
-                    onClick={() => void handleStatusChange(selectedMachine, 'disponible')}
-                  >
-                    <CheckCircle2 size={16} /> Marcar disponible nuevamente
-                  </button>
-                )}
-
-                {selectedMachine.status === 'en_uso' && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-full"
-                    disabled={busy}
-                    onClick={() => void handleStatusChange(selectedMachine, 'disponible')}
-                  >
-                    <Unlock size={16} /> Liberar equipo manualmente
-                  </button>
-                )}
-
-                <div className="order-actions" style={{ paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => openEditMachine(selectedMachine)}
-                  >
-                    <Edit3 size={14} /> Editar datos
-                  </button>
-                  {selectedMachine.status !== 'en_uso' && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        const res = await onDeleteMachine(selectedMachine.branchId, selectedMachine.id);
-                        setBusy(false);
-                        if (!res.ok && res.error) {
-                          setFeedback({ type: 'error', text: res.error });
-                        } else {
-                          setSelectedMachineId(null);
-                        }
-                      }}
-                    >
-                      <Trash2 size={14} /> Eliminar
-                    </button>
-                  )}
-                </div>
               </div>
             </div>
           </aside>
@@ -785,6 +786,13 @@ export function AdminFloorPlan({
       {showAddModal && (
         <div
           className="orders-drawer-backdrop"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && !busy && !e.defaultPrevented) {
+              e.stopPropagation();
+              setSelectedMachineId(null);
+              setShowAddModal(false);
+            }
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddModal(false);
           }}
@@ -797,6 +805,7 @@ export function AdminFloorPlan({
               <button
                 type="button"
                 className="btn btn-secondary btn-sm orders-drawer-close"
+                autoFocus
                 aria-label="Cerrar"
                 onClick={() => setShowAddModal(false)}
               >
@@ -804,6 +813,7 @@ export function AdminFloorPlan({
               </button>
             </div>
             <div className="orders-drawer-body">
+              {feedback?.type === 'error' && <div className="alert alert-error" role="alert">{feedback.text}</div>}
               <form onSubmit={handleSaveMachine}>
                 <div className="field">
                   <label>Sucursal</label>

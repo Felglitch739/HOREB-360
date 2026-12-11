@@ -1,22 +1,22 @@
+import { Button } from '@heroui/react/button';
+import { Input } from '@heroui/react/input';
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createClient, FunctionsHttpError, type Session } from '@supabase/supabase-js';
 import { Eye, EyeOff, WashingMachine } from 'lucide-react';
 import { operate, type Operation } from './domain/operations';
-import {
-  BRANCHES,
-  buildDemoShowcaseExpenses,
-  buildDemoShowcaseMachines,
-  buildDemoShowcaseSupplies,
-} from './domain/rules';
+import { BRANCHES } from './domain/rules';
 import { createTrainingSandboxState } from './domain/sandboxManual';
 import {
   enqueueOfflineOperation,
   flushOfflineQueue,
   readOfflineQueue,
+  readOfflineRejections,
+  saveOfflineRejections,
   readOfflineSnapshot,
   replayOfflineQueue,
   writeOfflineQueue,
   writeOfflineSnapshot,
+  type OfflineRejectedItem,
   type QueuedOperation,
   type RemoteInvokeOutcome,
 } from './domain/offlineQueue';
@@ -36,128 +36,19 @@ import {
   type DbRaffleTicketRow,
   type GlobalRecordsBundle,
 } from './domain/sharedState';
-import type { BranchExpense, BranchId, Customer, DemoState, Machine, Order, SupplyItem } from './domain/types';
+import type { BranchId, Customer, DemoState, Order } from './domain/types';
 import { useBrandTheme } from './theme';
 
 const ACTIVE_BRANCH_IDS = new Set<BranchId>(BRANCHES.map((b) => b.id));
-const EXPENSE_OVERLAY_PREFIX = 'horeb_local_expenses_v1_';
-const EXPENSE_ACTIONS = new Set<Operation['action']>([
-  'upsertSupplyItem',
-  'deleteSupplyItem',
-  'upsertExpense',
-  'deleteExpense',
-]);
-const MACHINE_DEMO_ACTIONS = new Set<Operation['action']>([
-  'upsertMachine',
-  'deleteMachine',
-  'setMachineStatus',
-]);
-
-interface LocalExpenseOverlay {
-  supplies: SupplyItem[];
-  deletedSupplyIds: string[];
-  expenses: BranchExpense[];
-  deletedExpenseIds: string[];
-  machines?: Machine[];
-  deletedMachineIds?: string[];
-}
-
-function readLocalExpenseOverlay(userId: string): LocalExpenseOverlay {
+function readLegacyOfflineEdits(userId: string): string | null {
   try {
-    const raw = localStorage.getItem(`${EXPENSE_OVERLAY_PREFIX}${userId}`);
-    if (!raw) {
-      return { supplies: [], deletedSupplyIds: [], expenses: [], deletedExpenseIds: [], machines: [], deletedMachineIds: [] };
-    }
-    const parsed = JSON.parse(raw) as Partial<LocalExpenseOverlay>;
-    return {
-      supplies: Array.isArray(parsed.supplies) ? parsed.supplies : [],
-      deletedSupplyIds: Array.isArray(parsed.deletedSupplyIds) ? parsed.deletedSupplyIds : [],
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-      deletedExpenseIds: Array.isArray(parsed.deletedExpenseIds) ? parsed.deletedExpenseIds : [],
-      machines: Array.isArray(parsed.machines) ? parsed.machines : [],
-      deletedMachineIds: Array.isArray(parsed.deletedMachineIds) ? parsed.deletedMachineIds : [],
-    };
+    const raw = localStorage.getItem('horeb_local_expenses_v1_' + userId);
+    if (!raw) return null;
+    const edits = JSON.parse(raw) as Record<string, unknown>;
+    return Object.values(edits).some((items) => Array.isArray(items) && items.length > 0) ? raw : null;
   } catch {
-    return { supplies: [], deletedSupplyIds: [], expenses: [], deletedExpenseIds: [], machines: [], deletedMachineIds: [] };
+    return null;
   }
-}
-
-function writeLocalExpenseOverlay(userId: string, overlay: LocalExpenseOverlay) {
-  try {
-    localStorage.setItem(`${EXPENSE_OVERLAY_PREFIX}${userId}`, JSON.stringify(overlay));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function applyExpenseOverlay(state: DemoState, overlay: LocalExpenseOverlay, activeBranches: BranchId[]): DemoState {
-  const deletedSup = new Set(overlay.deletedSupplyIds);
-  const deletedExp = new Set(overlay.deletedExpenseIds);
-  const deletedMach = new Set(overlay.deletedMachineIds ?? []);
-
-  // Equipos: usar remotos + completar hasta 22 (11+11) por sucursal activa con los de Demo + cambios locales
-  const machineMap = new Map<string, Machine>();
-  for (const bId of activeBranches) {
-    const existingRemote = (state.machines ?? []).filter((m) => m.branchId === bId);
-    const seedList = existingRemote.length < 22 ? buildDemoShowcaseMachines(bId) : [];
-    for (const m of seedList) {
-      if (!deletedMach.has(m.id)) machineMap.set(m.id, m);
-    }
-    for (const m of existingRemote) {
-      if (!deletedMach.has(m.id)) machineMap.set(m.id, m);
-    }
-  }
-  for (const m of overlay.machines ?? []) {
-    if (ACTIVE_BRANCH_IDS.has(m.branchId) && !deletedMach.has(m.id)) {
-      machineMap.set(m.id, m);
-    }
-  }
-
-  // Insumos: usar remotos o seed demo por sucursal activa + cambios locales
-  const supMap = new Map<string, SupplyItem>();
-  for (const bId of activeBranches) {
-    const existingRemote = (state.supplyCatalog ?? []).filter((s) => s.branchId === bId);
-    const baseList = existingRemote.length > 0 ? existingRemote : buildDemoShowcaseSupplies(bId);
-    for (const s of baseList) {
-      if (!deletedSup.has(s.id)) supMap.set(s.id, s);
-    }
-  }
-  for (const s of overlay.supplies) {
-    if (ACTIVE_BRANCH_IDS.has(s.branchId) && !deletedSup.has(s.id)) {
-      supMap.set(s.id, s);
-    }
-  }
-
-  // Gastos: usar remotos o seed demo por sucursal activa + cambios locales
-  const expMap = new Map<string, BranchExpense>();
-  for (const bId of activeBranches) {
-    const existingRemote = (state.expenses ?? []).filter((e) => e.branchId === bId);
-    const baseList = existingRemote.length > 0 ? existingRemote : buildDemoShowcaseExpenses(bId);
-    for (const e of baseList) {
-      if (!deletedExp.has(e.id)) expMap.set(e.id, e);
-    }
-  }
-  for (const e of overlay.expenses) {
-    if (ACTIVE_BRANCH_IDS.has(e.branchId) && !deletedExp.has(e.id)) {
-      expMap.set(e.id, e);
-    }
-  }
-
-  const expenses = Array.from(expMap.values()).sort((a, b) =>
-    a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date),
-  );
-
-  return {
-    ...state,
-    orders: state.orders.filter((o) => ACTIVE_BRANCH_IDS.has(o.branchId)),
-    shifts: state.shifts.filter((s) => ACTIVE_BRANCH_IDS.has(s.branchId)),
-    machines: Array.from(machineMap.values()),
-    supplyCatalog: Array.from(supMap.values()),
-    expenses,
-    raffleTickets: (state.raffleTickets ?? []).filter((t) => ACTIVE_BRANCH_IDS.has(t.branchId)),
-    nightClosings: (state.nightClosings ?? []).filter((n) => ACTIVE_BRANCH_IDS.has(n.branchId)),
-    auditLogs: (state.auditLogs ?? []).filter((a) => ACTIVE_BRANCH_IDS.has(a.branchId)),
-  };
 }
 
 const App = lazy(() => import('./App').then((module) => ({ default: module.App })));
@@ -180,6 +71,7 @@ interface OperationResponse {
   row?: BranchRow;
   order?: Order;
   customer?: Customer;
+  paymentLineIds?: string[];
   global?: GlobalRecordsBundle;
   error?: string;
 }
@@ -192,7 +84,8 @@ export interface SharedWorkspace {
   pendingSyncCount: number;
   syncing: boolean;
   syncWarning?: string;
-  expensesLocalFallback?: boolean;
+  syncRejections?: OfflineRejectedItem[];
+  legacyOfflineEdits?: string;
   isPracticeMode?: boolean;
   startPractice?: () => void;
   exitPractice?: () => void;
@@ -215,18 +108,12 @@ export function Root() {
   const [rows, setRows] = useState<BranchRow[] | null>(null);
   const [globalRecords, setGlobalRecords] = useState<GlobalRecordsBundle>({});
   const [pendingQueue, setPendingQueue] = useState<QueuedOperation[]>([]);
-  const [localExpenseOverlay, setLocalExpenseOverlay] = useState<LocalExpenseOverlay>({
-    supplies: [],
-    deletedSupplyIds: [],
-    expenses: [],
-    deletedExpenseIds: [],
-  });
-  const [expensesLocalFallback, setExpensesLocalFallback] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const [syncing, setSyncing] = useState(false);
   const [syncWarning, setSyncWarning] = useState('');
+  const [syncRejections, setSyncRejections] = useState<OfflineRejectedItem[]>([]);
   const [errorKind, setErrorKind] = useState<'none' | 'credentials' | 'offline' | 'no-branch'>('none');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -370,7 +257,7 @@ export function Root() {
             };
           }
           return {
-            status: 'rejected',
+            status: context.status >= 500 || context.status === 429 ? 'network_error' : 'rejected',
             error: message.error ?? 'No se pudo completar la operación en Supabase.',
           };
         }
@@ -385,6 +272,7 @@ export function Root() {
           row: response.data.row,
           order: response.data.order,
           customer: response.data.customer,
+          paymentLineIds: response.data.paymentLineIds,
           global: response.data.global,
         };
       } catch {
@@ -420,7 +308,18 @@ export function Root() {
           return fresh ? { rows: fresh.rows, globalRecords: { ...globalRecords, ...fresh.globalRecords } } : null;
         },
       });
-      writeOfflineQueue(userId, flushed.queue);
+      if (flushed.rejected.length > 0) {
+        const archived = saveOfflineRejections(userId, flushed.rejected);
+        if (!archived) {
+          setSyncWarning('No se pudo guardar el historial de errores. La cola sigue pendiente en este navegador.');
+          return;
+        }
+        setSyncRejections(archived);
+      }
+      if (!writeOfflineQueue(userId, flushed.queue)) {
+        setSyncWarning('No se pudo actualizar la cola local. Deja este navegador abierto y vuelve a sincronizar.');
+        return;
+      }
       setPendingQueue(flushed.queue);
       setRows(flushed.rows);
       setGlobalRecords(flushed.globalRecords);
@@ -434,7 +333,7 @@ export function Root() {
 
       if (flushed.rejected.length > 0) {
         setSyncWarning(
-          `${flushed.rejected.length} operación(es) local(es) no pudo(ieron) aplicarse al reconectar: ${flushed.rejected[0].error}`,
+          'Hay operaciones que requieren revisión después de recuperar la conexión.',
         );
       } else if (flushed.syncedCount > 0) {
         setSyncWarning('');
@@ -482,21 +381,11 @@ export function Root() {
     setGlobalRecords({});
     setPendingQueue([]);
     setSyncWarning('');
-    setExpensesLocalFallback(false);
+    setSyncRejections([]);
     const userId = session?.user.id;
-    if (!userId) {
-      setLocalExpenseOverlay({
-        supplies: [],
-        deletedSupplyIds: [],
-        expenses: [],
-        deletedExpenseIds: [],
-        machines: [],
-        deletedMachineIds: [],
-      });
-      return;
-    }
+    if (!userId) return;
 
-    setLocalExpenseOverlay(readLocalExpenseOverlay(userId));
+    setSyncRejections(readOfflineRejections(userId));
     const cachedQueue = readOfflineQueue(userId);
     setPendingQueue(cachedQueue);
 
@@ -530,94 +419,6 @@ export function Root() {
     });
   }
 
-  function applyExpenseLocallyFallback(
-    branch: BranchId,
-    operation: Operation,
-    options: { markFallbackNotice?: boolean } = {},
-  ) {
-    const userId = session?.user.id;
-    if (!userId || !rows?.length) {
-      return { ok: false as const, error: 'Sin sesión activa para guardar cambios.' };
-    }
-    const rolesMap = Object.fromEntries(memberships.map((entry) => [entry.branch_id, entry.role]));
-    if (rolesMap[branch] !== 'supervisor') {
-      return { ok: false as const, error: 'Solo Dirección / Supervisión puede realizar esta acción.' };
-    }
-    const activeBranchList = memberships
-      .map((m) => m.branch_id)
-      .filter((b) => ACTIVE_BRANCH_IDS.has(b));
-    const baseCombined = combineBranches(rows, globalRecords);
-    const current = applyExpenseOverlay(baseCombined, localExpenseOverlay, activeBranchList);
-    const result = operate(current, branch, operation, {
-      role: 'supervisor',
-      actorLabel: session.user.email ?? userId,
-    });
-    if (!result.ok) return { ok: false as const, error: result.error };
-
-    const nextOverlay: LocalExpenseOverlay = {
-      supplies: [...localExpenseOverlay.supplies],
-      deletedSupplyIds: [...localExpenseOverlay.deletedSupplyIds],
-      expenses: [...localExpenseOverlay.expenses],
-      deletedExpenseIds: [...localExpenseOverlay.deletedExpenseIds],
-      machines: [...(localExpenseOverlay.machines ?? [])],
-      deletedMachineIds: [...(localExpenseOverlay.deletedMachineIds ?? [])],
-    };
-
-    if (operation.action === 'upsertSupplyItem') {
-      const targetList = result.state.supplyCatalog ?? [];
-      const curMap = new Map((current.supplyCatalog ?? []).map((s) => [s.id, JSON.stringify(s)]));
-      const nextMap = new Map(nextOverlay.supplies.map((s) => [s.id, s]));
-      for (const s of targetList) {
-        if (curMap.get(s.id) !== JSON.stringify(s)) {
-          nextMap.set(s.id, s);
-        }
-      }
-      nextOverlay.supplies = Array.from(nextMap.values());
-    } else if (operation.action === 'deleteSupplyItem') {
-      nextOverlay.supplies = nextOverlay.supplies.filter((s) => s.id !== operation.supplyId);
-      if (!nextOverlay.deletedSupplyIds.includes(operation.supplyId)) {
-        nextOverlay.deletedSupplyIds.push(operation.supplyId);
-      }
-    } else if (operation.action === 'upsertExpense') {
-      const targetList = result.state.expenses ?? [];
-      const curMap = new Map((current.expenses ?? []).map((e) => [e.id, JSON.stringify(e)]));
-      const nextMap = new Map(nextOverlay.expenses.map((e) => [e.id, e]));
-      for (const e of targetList) {
-        if (curMap.get(e.id) !== JSON.stringify(e)) {
-          nextMap.set(e.id, e);
-        }
-      }
-      nextOverlay.expenses = Array.from(nextMap.values());
-    } else if (operation.action === 'deleteExpense') {
-      nextOverlay.expenses = nextOverlay.expenses.filter((e) => e.id !== operation.expenseId);
-      if (!nextOverlay.deletedExpenseIds.includes(operation.expenseId)) {
-        nextOverlay.deletedExpenseIds.push(operation.expenseId);
-      }
-    } else if (operation.action === 'upsertMachine' || operation.action === 'setMachineStatus') {
-      const targetList = result.state.machines ?? [];
-      const curMap = new Map((current.machines ?? []).map((m) => [m.id, JSON.stringify(m)]));
-      const nextMap = new Map((nextOverlay.machines ?? []).map((m) => [m.id, m]));
-      for (const m of targetList) {
-        if (curMap.get(m.id) !== JSON.stringify(m)) {
-          nextMap.set(m.id, m);
-        }
-      }
-      nextOverlay.machines = Array.from(nextMap.values());
-    } else if (operation.action === 'deleteMachine') {
-      nextOverlay.machines = (nextOverlay.machines ?? []).filter((m) => m.id !== operation.machineId);
-      if (!nextOverlay.deletedMachineIds?.includes(operation.machineId)) {
-        nextOverlay.deletedMachineIds = [...(nextOverlay.deletedMachineIds ?? []), operation.machineId];
-      }
-    }
-
-    writeLocalExpenseOverlay(userId, nextOverlay);
-    setLocalExpenseOverlay(nextOverlay);
-    if (options.markFallbackNotice) {
-      setExpensesLocalFallback(true);
-    }
-    return { ok: true as const };
-  }
-
   function runLocallyOffline(branch: BranchId, operation: Operation, operationId: string) {
     const userId = session?.user.id;
     if (!userId || !rows?.length) {
@@ -636,7 +437,9 @@ export function Root() {
       actorLabel,
     });
     if (!queued.ok) return queued;
-    writeOfflineQueue(userId, queued.nextQueue);
+    if (!writeOfflineQueue(userId, queued.nextQueue)) {
+      return { ok: false, error: 'El navegador no pudo guardar la operación. Libera espacio o restablece la conexión y vuelve a intentar.' };
+    }
     setPendingQueue(queued.nextQueue);
     return { ok: true, order: queued.order, customer: queued.customer };
   }
@@ -644,24 +447,26 @@ export function Root() {
   async function execute(branch: BranchId, operation: Operation) {
     const base = rows?.find((row) => row.branch_id === branch);
     if (!base) return { ok: false, error: 'Esta sucursal no está disponible para tu cuenta.' };
-    if (interacting.current) return { ok: false, error: 'Espera a que termine la operación anterior.' };
+    if (operation.action === 'seedSampleMachines' || operation.action === 'seedSampleCustomers') {
+      return { ok: false, error: 'Carga datos de ejemplo en Modo Práctica.' };
+    }
+    if (operation.action === 'runNightClosing' && (operation.closingDate || operation.enforce2300Rule === false)) {
+      return { ok: false, error: 'La simulación de cierre solo está disponible en Modo Práctica.' };
+    }
+    if (interacting.current || syncingRef.current) {
+      return { ok: false, error: 'Espera a que termine la operación anterior.' };
+    }
     interacting.current = true;
     try {
       const operationId = crypto.randomUUID();
       const browserOffline = typeof navigator !== 'undefined' && !navigator.onLine;
       if (browserOffline || !isOnline || pendingQueue.length > 0) {
-        if (EXPENSE_ACTIONS.has(operation.action)) {
-          return applyExpenseLocallyFallback(branch, operation, { markFallbackNotice: true });
-        }
         return runLocallyOffline(branch, operation, operationId);
       }
 
       const outcome = await invokeSingleRemote(branch, base.version, operationId, operation);
       if (outcome.status === 'network_error') {
         setIsOnline(false);
-        if (EXPENSE_ACTIONS.has(operation.action)) {
-          return applyExpenseLocallyFallback(branch, operation, { markFallbackNotice: true });
-        }
         return runLocallyOffline(branch, operation, operationId);
       }
       if (outcome.status === 'conflict') {
@@ -670,12 +475,6 @@ export function Root() {
         return { ok: false, error: outcome.error };
       }
       if (outcome.status === 'rejected') {
-        if (EXPENSE_ACTIONS.has(operation.action) && outcome.error === 'Revisa los datos de la operación.') {
-          return applyExpenseLocallyFallback(branch, operation, { markFallbackNotice: true });
-        }
-        if (MACHINE_DEMO_ACTIONS.has(operation.action)) {
-          return applyExpenseLocallyFallback(branch, operation);
-        }
         return { ok: false, error: outcome.error };
       }
 
@@ -826,24 +625,18 @@ export function Root() {
       return { ok: true, order: result.order, customer: result.customer };
     };
 
-    const activeBranchesList = memberships
-      .map((m) => m.branch_id)
-      .filter((b) => ACTIVE_BRANCH_IDS.has(b));
-    const mergedCombinedState = applyExpenseOverlay(
-      effective.combinedState,
-      localExpenseOverlay,
-      activeBranchesList,
-    );
-
     const sharedProps: SharedWorkspace = {
-      state: activePractice ? practiceState : mergedCombinedState,
+      state: activePractice ? practiceState : effective.combinedState,
       roles,
       userEmail: session.user.email ?? undefined,
       isOnline,
       pendingSyncCount: activePractice ? 0 : pendingQueue.length,
       syncing: activePractice ? false : syncing,
       syncWarning: activePractice ? undefined : syncWarning || undefined,
-      expensesLocalFallback: activePractice ? false : expensesLocalFallback,
+      syncRejections: activePractice ? undefined : syncRejections,
+      legacyOfflineEdits: !activePractice && hasSupervisorRole
+        ? readLegacyOfflineEdits(session.user.id) ?? undefined
+        : undefined,
       isPracticeMode: activePractice,
       startPractice,
       exitPractice,
@@ -930,7 +723,7 @@ export function Root() {
               <strong>HOREB 360</strong>
             </div>
             <h1>Inicia sesión</h1>
-            <p>Panel de operación de Lavandería Horeb</p>
+            <p>Lavandería Horeb</p>
           </div>
 
           {error && (
@@ -944,7 +737,7 @@ export function Root() {
               <form className="auth-form" onSubmit={signIn}>
                 <label className="field">
                   Correo
-                  <input
+                  <Input
                     name="email"
                     className="input"
                     type="email"
@@ -957,7 +750,7 @@ export function Root() {
                 <div className="field">
                   <label htmlFor="login-password">Contraseña</label>
                   <div className="password-input-wrap">
-                    <input
+                    <Input
                       id="login-password"
                       name="password"
                       className="input"
@@ -966,22 +759,22 @@ export function Root() {
                       placeholder="••••••••"
                       required
                     />
-                    <button
+                    <Button
                       type="button"
                       className="password-toggle-btn"
                       aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                      onClick={() => setShowPassword((prev) => !prev)}
+                      onPress={() => setShowPassword((prev) => !prev)}
                     >
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
+                <Button type="submit" className="btn btn-primary btn-full" isDisabled={loading}>
                   {loading ? 'Validando…' : 'Entrar'}
-                </button>
+                </Button>
               </form>
-              <p className="auth-help-text">¿Problemas para entrar? Contacta a tu supervisor</p>
+              <p className="auth-help-text">Si olvidaste tu contraseña, pide ayuda a Supervisión.</p>
             </>
           )}
 
@@ -994,12 +787,12 @@ export function Root() {
           )}
           {session && (
             <div className="order-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => void reload()}>
+              <Button type="button" className="btn btn-secondary" onPress={() => void reload()}>
                 Actualizar
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => void signOut()}>
+              </Button>
+              <Button type="button" className="btn btn-secondary" onPress={() => void signOut()}>
                 Cerrar sesión
-              </button>
+              </Button>
             </div>
           )}
         </div>

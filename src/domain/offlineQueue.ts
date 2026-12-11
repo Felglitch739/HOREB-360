@@ -55,6 +55,7 @@ export type RemoteInvokeOutcome =
       row: BranchRow;
       order?: Order;
       customer?: Customer;
+      paymentLineIds?: string[];
       global?: GlobalRecordsBundle;
     }
   | {
@@ -73,13 +74,15 @@ export type RemoteInvokeOutcome =
 
 const SNAPSHOT_PREFIX = 'horeb360.offline.snapshot.v1.';
 const QUEUE_PREFIX = 'horeb360.offline.queue.v1.';
+const REJECTED_PREFIX = 'horeb360.offline.rejected.v1.';
 
 function resolveStorage(storage?: StorageLike): StorageLike | null {
   if (storage) return storage;
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage;
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export function readOfflineSnapshot(userId: string, storage?: StorageLike): OfflineSnapshot | null {
@@ -125,17 +128,48 @@ export function readOfflineQueue(userId: string, storage?: StorageLike): QueuedO
   }
 }
 
-export function writeOfflineQueue(userId: string, queue: QueuedOperation[], storage?: StorageLike): void {
+export function writeOfflineQueue(userId: string, queue: QueuedOperation[], storage?: StorageLike): boolean {
   const store = resolveStorage(storage);
-  if (!store || !userId) return;
+  if (!store || !userId) return false;
   try {
     if (queue.length === 0) {
       store.removeItem(QUEUE_PREFIX + userId);
     } else {
       store.setItem(QUEUE_PREFIX + userId, JSON.stringify(queue));
     }
+    return true;
   } catch {
-    // Silenciar si el almacenamiento restringe escritura.
+    return false;
+  }
+}
+
+export function readOfflineRejections(userId: string, storage?: StorageLike): OfflineRejectedItem[] {
+  const store = resolveStorage(storage);
+  if (!store || !userId) return [];
+  try {
+    const raw = store.getItem(REJECTED_PREFIX + userId);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed as OfflineRejectedItem[] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOfflineRejections(
+  userId: string,
+  rejected: OfflineRejectedItem[],
+  storage?: StorageLike,
+): OfflineRejectedItem[] | null {
+  const store = resolveStorage(storage);
+  if (!store || !userId) return null;
+  try {
+    const byId = new Map(readOfflineRejections(userId, store).map((entry) => [entry.item.id, entry]));
+    for (const entry of rejected) byId.set(entry.item.id, entry);
+    const merged = [...byId.values()];
+    store.setItem(REJECTED_PREFIX + userId, JSON.stringify(merged));
+    return merged;
+  } catch {
+    return null;
   }
 }
 
@@ -492,6 +526,7 @@ function recordServerMappings(
   nextRow: BranchRow,
   serverOrder: Order | undefined,
   serverCustomer: Customer | undefined,
+  serverPaymentIds: string[] | undefined,
   idMap: Map<string, string>,
 ) {
   let targetServerOrderId: string | undefined;
@@ -518,8 +553,10 @@ function recordServerMappings(
 
   if (queuedItem.localLineRefs?.length && targetServerOrderId) {
     const priorLineIds = new Set((priorRow?.state.paymentLines ?? []).map((line) => line.id));
+    const includedIds = serverPaymentIds ? new Set(serverPaymentIds) : undefined;
     const addedLines = (nextRow.state.paymentLines ?? []).filter(
-      (line) => line.orderId === targetServerOrderId && !priorLineIds.has(line.id),
+      (line) => line.orderId === targetServerOrderId &&
+        (includedIds ? includedIds.has(line.id) : !priorLineIds.has(line.id)),
     );
     const byMethod = new Map<PaymentMethod, typeof addedLines>();
     for (const line of addedLines) {
@@ -644,7 +681,7 @@ export async function flushOfflineQueue(params: {
     }
 
     if (attemptOutcome.status !== 'ok') {
-      rejected.push({ item, error: attemptOutcome.error });
+      rejected.push({ item: { ...item, operation: opToSend }, error: attemptOutcome.error });
       continue;
     }
 
@@ -655,6 +692,7 @@ export async function flushOfflineQueue(params: {
       attemptOutcome.row,
       attemptOutcome.order,
       attemptOutcome.customer,
+      attemptOutcome.paymentLineIds,
       idMap,
     );
 

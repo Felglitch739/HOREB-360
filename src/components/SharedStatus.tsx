@@ -1,3 +1,4 @@
+import type { OfflineRejectedItem } from '../domain/offlineQueue';
 import type { BranchRole } from '../domain/sharedState';
 import './SharedStatus.css';
 
@@ -43,5 +44,26 @@ export function SharedStatus({
         </span>
       )}
     </div>
+  );
+}
+
+export function SyncRejectionNotice({ entries }: { entries: OfflineRejectedItem[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <details className="alert alert-warning">
+      <summary>Operaciones pendientes de revisión ({entries.length})</summary>
+      <ul>
+        {entries.slice(-5).reverse().map(({ item, error }) => (
+          <li key={item.id}>{item.autoAssignedFolio ?? new Date(item.queuedAt).toLocaleString('es-MX')} · {error}</li>
+        ))}
+      </ul>
+      <a
+        className="btn btn-secondary btn-sm"
+        href={'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(entries))}
+        download="horeb-operaciones-por-revisar.json"
+      >
+        Descargar historial de revisión
+      </a>
+    </details>
   );
 }

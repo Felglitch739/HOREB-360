@@ -1,0 +1,943 @@
+/* =========================================================================
+   HOREB 360 · HEROUI DESIGN SYSTEM LAYER
+   Clean Zinc surfaces, tactile spring controls, flat inputs, pill tabs,
+   sentence-case hierarchy, zero AI-template clichés.
+   ========================================================================= */
+
+:root {
+  /* HeroUI Semantic & Zinc Palette (Verde Horeb accent) */
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-alt: #f4f4f5;
+  --surface-subtle: #fafafa;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #18181b;
+  --text-muted: #71717a;
+
+  --primary: #0f7a43;
+  --primary-hover: #0c6236;
+  --primary-soft: rgba(23, 201, 100, 0.13);
+  --focus-ring: #17c964;
+
+  --success: #127c44;
+  --success-soft: rgba(23, 201, 100, 0.14);
+  --success-border: rgba(23, 201, 100, 0.34);
+  --warning: #925408;
+  --warning-soft: rgba(245, 165, 36, 0.14);
+  --warning-border: rgba(245, 165, 36, 0.36);
+  --danger: #be123c;
+  --danger-soft: rgba(243, 18, 96, 0.11);
+  --danger-border: rgba(243, 18, 96, 0.32);
+  --info-border: rgba(15, 122, 67, 0.28);
+
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.04);
+  --shadow: 0 1px 3px rgba(24, 24, 27, 0.05), 0 1px 2px rgba(24, 24, 27, 0.03);
+  --shadow-md: 0 10px 28px -6px rgba(24, 24, 27, 0.12), 0 4px 10px -4px rgba(24, 24, 27, 0.06);
+
+  /* Light Clean HeroUI Sidebar */
+  --sidebar-bg: #ffffff;
+  --sidebar-hover: #f4f4f5;
+  --sidebar-active-bg: rgba(23, 201, 100, 0.13);
+  --sidebar-active-fg: #0f7a43;
+  --sidebar-link: #3f3f46;
+  --sidebar-muted: #71717a;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ink-muted: #52525b;
+
+  --brand-mark-bg: #0f7a43;
+  --brand-mark-fg: #ffffff;
+  --brand-accent: #0f7a43;
+
+  --shift-open-bg: rgba(23, 201, 100, 0.14);
+  --shift-open-fg: #0f7a43;
+  --shift-open-dot: #17c964;
+
+  --bar-bg: #d4d4d8;
+  --bar-current: #0f7a43;
+  --auth-glow: #e4f5eb;
+}
+
+[data-theme='blue'] {
+  --bg: #f4f4f5;
+  --surface: #ffffff;
+  --surface-alt: #f4f4f5;
+  --surface-subtle: #fafafa;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #18181b;
+  --text-muted: #71717a;
+
+  --primary: #006fee;
+  --primary-hover: #005bc4;
+  --primary-soft: rgba(0, 111, 238, 0.12);
+  --focus-ring: #006fee;
+
+  --success: #127c44;
+  --success-soft: rgba(23, 201, 100, 0.14);
+  --info-border: rgba(0, 111, 238, 0.28);
+
+  --shadow: 0 1px 3px rgba(24, 24, 27, 0.05), 0 1px 2px rgba(24, 24, 27, 0.03);
+
+  --sidebar-bg: #ffffff;
+  --sidebar-hover: #f4f4f5;
+  --sidebar-active-bg: rgba(0, 111, 238, 0.11);
+  --sidebar-active-fg: #006fee;
+  --sidebar-link: #3f3f46;
+  --sidebar-muted: #71717a;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ink-muted: #52525b;
+
+  --brand-mark-bg: #006fee;
+  --brand-mark-fg: #ffffff;
+  --brand-accent: #006fee;
+
+  --shift-open-bg: rgba(0, 111, 238, 0.11);
+  --shift-open-fg: #005bc4;
+  --shift-open-dot: #006fee;
+
+  --bar-bg: #d4d4d8;
+  --bar-current: #006fee;
+  --auth-glow: #e6f1fe;
+}
+
+/* ---------- 1. Typography & Base ---------- */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--bg);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3,
+strong {
+  letter-spacing: -0.015em;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- 2. Light Clean HeroUI Sidebar ---------- */
+.sidebar,
+.admin-portal-shell .admin-sidebar {
+  background: var(--sidebar-bg);
+  color: var(--text);
+  border-right: 1px solid var(--sidebar-border);
+  padding: 20px 14px 16px;
+}
+
+.brand-mark {
+  border-radius: 12px;
+  box-shadow: var(--shadow-xs);
+}
+
+.brand-block strong {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+
+.brand-block strong span {
+  color: var(--brand-accent);
+}
+
+.brand-block small {
+  color: var(--text-muted);
+}
+
+.nav-heading {
+  margin: 22px 10px 6px;
+  text-transform: none;
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+}
+
+.workspace-nav {
+  gap: 3px;
+}
+
+.workspace-nav button,
+.reset-button {
+  min-height: 40px;
+  border-radius: 12px;
+  padding: 0 11px;
+  color: var(--sidebar-link);
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.workspace-nav button:hover,
+.reset-button:hover {
+  background: var(--sidebar-hover);
+  color: var(--text);
+}
+
+.workspace-nav button.active,
+.reset-button.active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-fg);
+  font-weight: 600;
+}
+
+.workspace-nav button.active svg,
+.reset-button.active svg {
+  color: var(--sidebar-active-fg);
+}
+
+.admin-sidebar-fold-btn,
+.sidebar-collapse-btn {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.admin-sidebar-fold-btn:hover,
+.sidebar-collapse-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.mobile-menu-toggle {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar .shared-status {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.sidebar .shared-status-text {
+  color: var(--text);
+}
+
+.sidebar .shared-status-email {
+  color: var(--text-muted);
+}
+
+.sidebar .shared-status.offline {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+}
+
+.sidebar-logout-btn,
+.admin-sidebar .sidebar-logout-btn {
+  border-color: var(--border);
+  color: var(--text-muted);
+  border-radius: 12px;
+  min-height: 38px;
+}
+
+.sidebar-logout-btn:hover,
+.sidebar-logout-btn:focus-visible,
+.admin-sidebar .sidebar-logout-btn:hover,
+.admin-sidebar .sidebar-logout-btn:focus-visible {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+@media (max-width: 900px) {
+  .sidebar,
+  .admin-portal-shell .admin-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+  }
+
+  .mobile-menu-toggle {
+    background: var(--surface-alt);
+    border-color: var(--border);
+    color: var(--text);
+  }
+}
+
+/* ---------- 3. Workspace Header & Hero Bar ---------- */
+.workspace-header {
+  min-height: 62px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.page-intro h1,
+.admin-hero-h1 {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.shift-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* ---------- 4. HeroUI Cards (Zero Gradients, Soft Elevation) ---------- */
+.card,
+.admin-kpi-card {
+  background: var(--surface);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.admin-kpi-card {
+  padding: 18px 20px;
+}
+
+.admin-kpi-card.accent,
+.mode-switcher-card {
+  background: var(--surface);
+  border-color: rgba(24, 24, 27, 0.1);
+}
+
+.admin-kpi-card.accent {
+  box-shadow: inset 3px 0 0 var(--primary), var(--shadow);
+}
+
+.admin-eyebrow {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.admin-kpi-number,
+.kpi-value {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-strip {
+  border-radius: var(--radius);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  background: var(--border);
+  box-shadow: var(--shadow);
+}
+
+.kpi-cell {
+  background: var(--surface);
+  padding: 16px 18px;
+}
+
+.kpi-cell.interactive:hover {
+  background: var(--surface-subtle);
+}
+
+.kpi-cell.active-filter {
+  background: var(--surface);
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+.admin-branch-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  box-shadow: none;
+}
+
+.admin-branch-card.selected {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--primary), var(--shadow-xs);
+}
+
+/* ---------- 5. HeroUI Tactile Buttons ---------- */
+.btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  font-size: 0.9rem;
+  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: var(--surface-alt);
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #e4e4e7;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-warning {
+  background: var(--warning-soft);
+  border-color: transparent;
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.btn-success {
+  background: var(--success);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  border-radius: 10px;
+}
+
+/* ---------- 6. HeroUI Flat Inputs, Search, Selects & Checkboxes ---------- */
+.field label,
+.checkout-field-label {
+  font-weight: 500;
+  font-size: 0.84rem;
+  color: var(--text);
+  margin-bottom: 5px;
+}
+
+.input,
+textarea.input,
+select.input {
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  background: var(--surface-alt);
+  color: var(--text);
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:hover:not(:disabled) {
+  background: #ececef;
+}
+
+.input:focus,
+.input:focus-visible {
+  background: var(--surface);
+  border-color: var(--primary);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.input-sm {
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.search-field {
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  background: var(--surface-alt);
+  padding: 0 8px 0 12px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-field:hover {
+  background: #ececef;
+}
+
+.search-field:focus-within {
+  background: var(--surface);
+  border-color: var(--primary);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.custom-select .custom-select-trigger {
+  min-height: 42px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  background: var(--surface-alt);
+  font-weight: 500;
+}
+
+.custom-select.compact .custom-select-trigger {
+  min-height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.custom-select .custom-select-trigger:hover {
+  background: #ececef;
+  border-color: transparent;
+}
+
+.custom-select.compact .custom-select-trigger:hover {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+}
+
+.custom-select .custom-select-trigger[aria-expanded='true'] {
+  background: var(--surface);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.custom-select .custom-select-menu {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+}
+
+.custom-select .custom-select-option {
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.checkbox-row {
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  font-weight: 500;
+}
+
+.checkbox-row input[type='checkbox'] {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+/* ---------- 7. HeroUI Pill-Track Tabs & Segmented Controls ---------- */
+.segmented,
+.ticket-width-group,
+.payment-mode-tabs,
+.admin-branch-pills,
+.view-toggle-group {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 0;
+  box-shadow: none;
+}
+
+.admin-branch-pills,
+.view-toggle-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.seg-btn,
+.payment-mode-btn,
+.admin-branch-pill,
+.view-toggle-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.seg-btn:hover,
+.payment-mode-btn:hover,
+.admin-branch-pill:hover,
+.view-toggle-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.seg-btn.active,
+.payment-mode-btn.active,
+.admin-branch-pill.active,
+.view-toggle-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  border: 0;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08), 0 1px 1px rgba(24, 24, 27, 0.04);
+}
+
+/* ---------- 8. HeroUI Flat Chips, Badges & Alerts ---------- */
+.badge {
+  padding: 3px 2px;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.filter-pill,
+.quick-cash-chip,
+.combo-preset-chip,
+.admin-alert-pill {
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 0.82rem;
+}
+
+.filter-pill:hover,
+.quick-cash-chip:hover,
+.combo-preset-chip:hover {
+  background: #e4e4e7;
+  color: var(--text);
+  border-color: transparent;
+}
+
+.filter-pill.active,
+.quick-cash-chip.active,
+.combo-preset-chip.active {
+  background: var(--surface);
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+.filter-pill-action {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.alert {
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  font-size: 0.88rem;
+  padding: 11px 14px;
+}
+
+.practice-mode-banner {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid #d58a12;
+}
+
+/* Single divided white attention bar (Shopify Admin / Stripe style) */
+.admin-alerts-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  border-radius: 12px;
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.admin-alert-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.admin-alert-item:last-child {
+  border-right: 0;
+}
+
+.admin-alert-item:hover {
+  background: var(--surface-subtle);
+}
+
+.admin-alert-item strong {
+  font-weight: 600;
+}
+
+.admin-alert-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.admin-alert-dot.warn {
+  background: #f59e0b;
+}
+
+.admin-alert-dot.danger {
+  background: #f31260;
+}
+
+.admin-alert-dot.info {
+  background: var(--primary);
+}
+
+.admin-alert-chevron {
+  color: var(--text-muted);
+  opacity: 0.65;
+  flex: none;
+  margin-left: 2px;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.admin-alert-item:hover .admin-alert-chevron {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+@media (max-width: 640px) {
+  .admin-alerts-strip {
+    display: grid;
+    width: 100%;
+  }
+
+  .admin-alert-item {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-alert-item:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-alert-label {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- 9. HeroUI Tables ---------- */
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+thead th {
+  background: var(--surface-alt);
+  border-bottom: 0;
+  padding: 10px 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+thead th:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.06);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
+/* ---------- 10. Flat Inner Panels (Zero Nested Cage Look) ---------- */
+.pos-summary-box,
+.pos-single-payment,
+.split-grid,
+.checkout-footer-bar,
+.denom-panel,
+.clientes-detail-col,
+.kanban-column,
+.report-filters-bar,
+.branch-pnl-row,
+.supply-catalog-item,
+.floor-inspector-hero,
+.ticket-customize {
+  background: var(--surface-alt);
+  border: 0;
+  border-radius: 14px;
+}
+
+.kanban-card,
+.denom-cell,
+.catalog-row,
+.order-card {
+  border: 1px solid rgba(24, 24, 27, 0.07);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.order-card {
+  background: var(--surface-subtle);
+}
+
+.order-card.expanded {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.catalog-row.selected {
+  background: var(--surface);
+  border-color: var(--primary);
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.checkout-active-order {
+  background: var(--surface-alt);
+  border: 0;
+  box-shadow: inset 3px 0 var(--primary);
+  border-radius: var(--radius-md);
+}
+
+.expense-preview-banner {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+}
+
+.floor-tile {
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.floor-tile:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.floor-zone-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.seg-transfer {
+  background: #0284c7;
+}
+
+.stacked-bar-track,
+.category-bar-track,
+.loyalty-progress-track {
+  border: 0;
+  background: #e4e4e7;
+}
+
+/* ---------- 11. HeroUI Modals, Drawers & Auth ---------- */
+.modal-backdrop,
+.orders-drawer-backdrop {
+  background: rgba(24, 24, 27, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.modal-card {
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+  padding: 20px;
+}
+
+.orders-drawer {
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.auth-panel {
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+.auth-showcase {
+  background: #18181b;
+}
+
+/* ---------- 12. Print & Reduced Motion Guards ---------- */
+@media print {
+  .modal-card {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled),
+  .floor-tile:hover,
+  .admin-alert-item:hover .admin-alert-chevron {
+    transform: none !important;
+  }
+}

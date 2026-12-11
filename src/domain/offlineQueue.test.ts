@@ -4,6 +4,8 @@ import {
   enqueueOfflineOperation,
   flushOfflineQueue,
   readOfflineQueue,
+  readOfflineRejections,
+  saveOfflineRejections,
   readOfflineSnapshot,
   replayOfflineQueue,
   writeOfflineQueue,
@@ -318,6 +320,36 @@ describe('offlineQueue: operación local y resincronización', () => {
     expect(res.syncedCount).toBe(1);
     expect(res.queue).toHaveLength(1);
     expect(res.queue[0].id).toBe('net-2');
+  });
+
+  it('avisa cuando el navegador rechaza guardar la cola', () => {
+    const storage = createMemoryStorage();
+    storage.setItem = () => { throw new Error('Cuota excedida'); };
+    const queue: QueuedOperation[] = [{
+      id: 'unsaved-op',
+      branchId: 'lomas',
+      operation: { action: 'openShift', amount: 5000 },
+      queuedAt: '2026-11-18T17:01:00Z',
+      actorLabel: 'Caja',
+    }];
+
+    expect(writeOfflineQueue('user-1', queue, storage)).toBe(false);
+    expect(readOfflineQueue('user-1', storage)).toEqual([]);
+  });
+
+  it('conserva los rechazos de sincronización por usuario al volver a guardar', () => {
+    const storage = createMemoryStorage();
+    const entry = {
+      item: {
+        id: 'failed-1', branchId: 'lomas' as const, queuedAt: '2026-11-18T17:01:00Z',
+        actorLabel: 'Caja', operation: { action: 'openShift' as const, amount: 5000 },
+      },
+      error: 'Turno abierto en otra caja',
+    };
+    expect(saveOfflineRejections('user-1', [entry], storage)).toEqual([entry]);
+    expect(saveOfflineRejections('user-1', [entry], storage)).toEqual([entry]);
+    expect(readOfflineRejections('user-1', storage)).toEqual([entry]);
+    expect(readOfflineRejections('user-2', storage)).toEqual([]);
   });
 
   it('persiste snapshot y cola por usuario en almacenamiento local', () => {

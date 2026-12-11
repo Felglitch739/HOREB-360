@@ -192,7 +192,7 @@ export function ClientesView({
         </h2>
 
         <p className="muted" style={{ marginTop: 0, marginBottom: 12, fontSize: '0.86rem' }}>
-          Por cada <strong>10 combos pagados y completados</strong> el cliente habilita <strong>1 combo gratis</strong>; al completarlo se emite <strong>1 boleto</strong> para la rifa anual.
+          Cada 10 combos pagados y completados dan 1 gratis. Al usarlo, el cliente recibe un boleto para la rifa.
         </p>
 
         {feedback && !formOpen && (
@@ -205,7 +205,7 @@ export function ClientesView({
           <div className="empty-state-box">
             <p className="muted" style={{ margin: 0 }}>
               {allCustomers.length === 0
-                ? 'Aún no hay fichas de clientes. Puedes cobrar rápido sin ficha desde Mostrador o registrar clientes frecuentes aquí.'
+                ? 'Aún no hay fichas de clientes.'
                 : `Aún no hay clientes registrados en ${getBranchDisplayName(state, effectiveScope === 'all' ? branchId : effectiveScope)}.`}
             </p>
             <div className="order-actions" style={{ marginTop: 10 }}>
@@ -253,7 +253,7 @@ export function ClientesView({
 
               {filtered.length === 0 ? (
                 <p className="muted" style={{ fontSize: '0.88rem' }}>
-                  No hay clientes que coincidan con tu búsqueda.
+                  Ningún cliente coincide con la búsqueda.
                 </p>
               ) : (
                 <div className="customer-list clientes-list-scroll">

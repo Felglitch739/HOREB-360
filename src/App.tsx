@@ -1,3 +1,5 @@
+import { Button } from '@heroui/react/button';
+import { SyncRejectionNotice } from './components/SharedStatus';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BarChart3, ClipboardList, LayoutDashboard, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen, Plus, RotateCcw, Settings, Store, Users, Wallet, WashingMachine, X } from 'lucide-react';
 import type { TourTabId } from './components/AppTour';
@@ -270,6 +272,7 @@ export function App({
 
   return (
     <div className={`app-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <a href="#contenido-principal" className="workspace-skip-link">Ir al contenido</a>
       <aside className="sidebar" data-menu-open={menuOpen ? '' : undefined} onKeyDown={(event) => {
         if (event.key === 'Escape' && menuOpen && menuButton.current?.getClientRects().length) {
           setMenuOpen(false);
@@ -332,14 +335,6 @@ export function App({
             >
               {sidebarCollapsed ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
             </button>
-            <div className="breadcrumb">
-              Operación <span>/</span>{' '}
-              <strong>
-                {activeTab === 'ajustes'
-                  ? 'Ajustes'
-                  : navigation.find((entry) => entry.id === activeTab)?.label}
-              </strong>
-            </div>
           </div>
           <div className="workspace-actions" data-tour="branch-bar">
             <span className={'shift-pill' + (openShift ? ' open' : '')}><i aria-hidden="true" />{openShift ? 'Turno ' + openShift.number + ' abierto' : 'Caja cerrada'}</span>
@@ -356,28 +351,29 @@ export function App({
             />
           </div>
         </header>
-        <main ref={mainContent} tabIndex={-1} className="main-content" data-workspace-tab={activeTab}>
+        <main id="contenido-principal" ref={mainContent} tabIndex={-1} className="main-content" data-workspace-tab={activeTab}>
           {shared.isPracticeMode && (
             <div className="practice-mode-banner" role="status">
               <div className="practice-mode-copy">
-                <strong>MODO PRÁCTICA ACTIVO</strong>
-                <span>Estás usando datos falsos de demostración (nada se guarda en la base de datos).</span>
+                <strong>Modo Práctica</strong>
+                <span>Los cambios se descartan al salir.</span>
               </div>
               <div className="practice-mode-actions">
                 {shared.resetPractice && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={shared.resetPractice}>
-                    <RotateCcw size={14} aria-hidden="true" /> Reiniciar demo
+                    <RotateCcw size={14} aria-hidden="true" /> Reiniciar práctica
                   </button>
                 )}
                 {shared.exitPractice && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={shared.exitPractice}>
-                    Salir a datos reales
+                    Salir de práctica
                   </button>
                 )}
               </div>
             </div>
           )}
           {sharedNotice && <div className="alert alert-error" role="alert">{sharedNotice}</div>}
+          {shared.syncRejections && <SyncRejectionNotice entries={shared.syncRejections} />}
           {shared.syncWarning && <div className="alert alert-error" role="alert">{shared.syncWarning}</div>}
           {(!shared.isOnline || shared.pendingSyncCount > 0) && (
             <div className="alert alert-info offline-sync-bar" role="status">
@@ -422,15 +418,14 @@ export function App({
                     ? 'Ajustes'
                     : navigation.find((entry) => entry.id === activeTab)?.label}
                 </h1>
-                <p>{activeTab === 'admin' ? 'Consolidado de sucursales disponibles' : activeBranchName}</p>
               </div>
               {activeTab === 'mostrador' && (
-                <button
+                <Button
                   type="button"
                   className={`btn btn-secondary mostrador-orders-toggle${mostradorOrdersOpen ? ' active' : ''}`}
                   aria-expanded={mostradorOrdersOpen}
                   aria-controls="mostrador-orders-drawer"
-                  onClick={() => setMostradorOrdersOpen((open) => !open)}
+                  onPress={() => setMostradorOrdersOpen((open) => !open)}
                 >
                   <ClipboardList size={17} aria-hidden="true" />
                   <span>Órdenes</span>
@@ -438,12 +433,12 @@ export function App({
                   {branchPendingCount > 0 && (
                     <span className="badge badge-warning">{branchPendingCount} por cobrar</span>
                   )}
-                </button>
+                </Button>
               )}
               {activeTab === 'ordenes' && (
-                <button type="button" className="btn btn-primary" onClick={() => navigate('mostrador')}>
+                <Button type="button" className="btn btn-primary" onPress={() => navigate('mostrador')}>
                   <Plus size={17} /> Nueva orden
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -542,10 +537,8 @@ export function App({
                 modeSwitcher={
                   onSwitchToAdminView
                     ? {
-                        title: 'Portal de Administración',
-                        description:
-                          'Regresa a la vista ejecutiva multisucursal con resumen financiero, semáforo de sucursales y control central.',
-                        buttonLabel: 'Volver al Portal Administrador',
+                        title: 'Vista de trabajo',
+                        buttonLabel: 'Ir a Dirección',
                         onSwitch: onSwitchToAdminView,
                       }
                     : undefined

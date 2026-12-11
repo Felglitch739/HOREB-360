@@ -1,3 +1,4 @@
+import { SyncRejectionNotice } from './SharedStatus';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -5,13 +6,12 @@ import {
   BarChart3,
   Building2,
   CheckCircle2,
-  Clock,
+  ChevronRight,
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
   Menu,
   MoonStar,
-  PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -27,7 +27,6 @@ import { formatMxnCurrency, parsePesosToCents } from '../domain/money';
 import type { AdminTourTabId, TourTabId } from '../domain/sandboxManual';
 import {
   BRANCHES,
-  ENCARGO_STAGES,
   buildDailyRevenueTrend,
   canDeliverOrder,
   getBranchCatalog,
@@ -45,7 +44,6 @@ import type {
   BranchId,
   BranchSettings,
   CashMovement,
-  EncargoStage,
   MachineKind,
   MachineStatus,
   PaymentMethod,
@@ -55,6 +53,7 @@ import type { SharedWorkspace } from '../Root';
 import type { BrandTheme } from '../theme';
 import { AdminFloorPlan } from './AdminFloorPlan';
 import { OrderCard } from './OrderCard';
+import { OrderStageBadge } from './OrderStageBadge';
 
 const AdminView = lazy(() => import('./AdminView').then((m) => ({ default: m.AdminView })));
 const AjustesView = lazy(() => import('./AjustesView').then((m) => ({ default: m.AjustesView })));
@@ -84,10 +83,6 @@ function formatSpanishDate(date: Date): string {
   const raw = dayLabelFmt.format(date);
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
-const STAGE_LABELS = Object.fromEntries(ENCARGO_STAGES.map((s) => [s.id, s.label])) as Record<
-  EncargoStage,
-  string
->;
 
 interface AdminPortalProps {
   shared: SharedWorkspace;
@@ -287,6 +282,7 @@ export function AdminPortal({
 
   return (
     <div className={`app-shell admin-portal-shell${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <a href="#contenido-principal" className="workspace-skip-link">Ir al contenido</a>
       <aside
         className="sidebar admin-sidebar"
         data-menu-open={menuOpen ? '' : undefined}
@@ -367,22 +363,22 @@ export function AdminPortal({
       </aside>
 
       <div className="workspace admin-workspace">
-        <main ref={mainContent} tabIndex={-1} className="main-content admin-main" data-workspace-tab={activeTab}>
+        <main id="contenido-principal" ref={mainContent} tabIndex={-1} className="main-content admin-main" data-workspace-tab={activeTab}>
           {shared.isPracticeMode && (
             <div className="practice-mode-banner" role="status">
               <div className="practice-mode-copy">
-                <strong>MODO PRÁCTICA ACTIVO</strong>
-                <span>Estás usando datos falsos de demostración (nada se guarda en la base de datos).</span>
+                <strong>Modo Práctica</strong>
+                <span>Los cambios se descartan al salir.</span>
               </div>
               <div className="practice-mode-actions">
                 {shared.resetPractice && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={shared.resetPractice}>
-                    <RotateCcw size={14} aria-hidden="true" /> Reiniciar demo
+                    <RotateCcw size={14} aria-hidden="true" /> Reiniciar práctica
                   </button>
                 )}
                 {shared.exitPractice && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={shared.exitPractice}>
-                    Salir a datos reales
+                    Salir de práctica
                   </button>
                 )}
               </div>
@@ -393,6 +389,7 @@ export function AdminPortal({
               {sharedNotice}
             </div>
           )}
+          {shared.syncRejections && <SyncRejectionNotice entries={shared.syncRejections} />}
           {shared.syncWarning && (
             <div className="alert alert-error" role="alert">
               {shared.syncWarning}
@@ -415,12 +412,7 @@ export function AdminPortal({
               )}
               <div>
                 <h1 className="admin-hero-h1">{activeLabel}</h1>
-                <p className="admin-hero-sub">
-                  {formatSpanishDate(today)} ·{' '}
-                  {scopeBranch === 'all' && (activeTab === 'resumen' || activeTab === 'equipos' || activeTab === 'finanzas' || activeTab === 'gastos' || activeTab === 'clientes')
-                    ? `Todas las sucursales (${visibleBranches.length})`
-                    : `Sucursal ${activeBranchName}`}
-                </p>
+                {activeTab === 'resumen' && <p className="admin-hero-sub">{formatSpanishDate(today)}</p>}
               </div>
             </div>
 
@@ -434,7 +426,7 @@ export function AdminPortal({
                     aria-pressed={scopeBranch === 'all'}
                     onClick={() => setScopeBranch('all')}
                   >
-                    Todas ({visibleBranches.length})
+                    Todas
                   </button>
                 )}
                 {visibleBranches.map((branch) => {
@@ -484,49 +476,53 @@ export function AdminPortal({
                   {closedBranches.length > 0 && (
                     <button
                       type="button"
-                      className="admin-alert-pill warn"
+                      className="admin-alert-item"
                       onClick={() => openBranchInspector(closedBranches[0], 'caja')}
                     >
-                      <AlertTriangle size={14} aria-hidden="true" />
-                      <span>
-                        <strong>{closedBranches.length}</strong> sucursal(es) con caja cerrada
+                      <span className="admin-alert-dot warn" aria-hidden="true" />
+                      <span className="admin-alert-label">
+                        Caja cerrada en <strong>{closedBranches.length}</strong> {closedBranches.length === 1 ? 'sucursal' : 'sucursales'}
                       </span>
+                      <ChevronRight size={14} className="admin-alert-chevron" aria-hidden="true" />
                     </button>
                   )}
                   {pendingTransfersCount > 0 && (
                     <button
                       type="button"
-                      className="admin-alert-pill warn"
+                      className="admin-alert-item"
                       onClick={() => navigate('finanzas')}
                     >
-                      <Clock size={14} aria-hidden="true" />
-                      <span>
-                        <strong>{pendingTransfersCount}</strong> pago(s) por conciliar
+                      <span className="admin-alert-dot warn" aria-hidden="true" />
+                      <span className="admin-alert-label">
+                        <strong>{pendingTransfersCount}</strong> {pendingTransfersCount === 1 ? 'pago por conciliar' : 'pagos por conciliar'}
                       </span>
+                      <ChevronRight size={14} className="admin-alert-chevron" aria-hidden="true" />
                     </button>
                   )}
                   {offlineMachines.length > 0 && (
                     <button
                       type="button"
-                      className="admin-alert-pill danger"
+                      className="admin-alert-item"
                       onClick={() => navigate('equipos')}
                     >
-                      <WashingMachine size={14} aria-hidden="true" />
-                      <span>
-                        <strong>{offlineMachines.length}</strong> equipo(s) fuera de servicio
+                      <span className="admin-alert-dot danger" aria-hidden="true" />
+                      <span className="admin-alert-label">
+                        <strong>{offlineMachines.length}</strong> {offlineMachines.length === 1 ? 'equipo fuera de servicio' : 'equipos fuera de servicio'}
                       </span>
+                      <ChevronRight size={14} className="admin-alert-chevron" aria-hidden="true" />
                     </button>
                   )}
                   {countListo > 0 && (
                     <button
                       type="button"
-                      className="admin-alert-pill info"
+                      className="admin-alert-item"
                       onClick={() => setPipelineFilter('listo')}
                     >
-                      <PackageCheck size={14} aria-hidden="true" />
-                      <span>
-                        <strong>{countListo}</strong> encargo(s) listos para entregar
+                      <span className="admin-alert-dot info" aria-hidden="true" />
+                      <span className="admin-alert-label">
+                        <strong>{countListo}</strong> {countListo === 1 ? 'encargo listo' : 'encargos listos'}
                       </span>
+                      <ChevronRight size={14} className="admin-alert-chevron" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -535,7 +531,7 @@ export function AdminPortal({
               {/* Executive KPI Strip */}
               <div className="admin-kpi-grid" data-tour="overview-stats" data-tour-id="admin-kpis">
                 <div className="admin-kpi-card accent">
-                  <span className="admin-eyebrow">Ingresos confirmados</span>
+                  <span className="admin-eyebrow">Cobrado histórico</span>
                   <strong className="admin-kpi-number">{formatMxnCurrency(totals.totalConfirmedCents)}</strong>
                   <span className="admin-kpi-meta">
                     {totals.orderCount} órdenes · Ticket prom. {formatMxnCurrency(avgTicketCents)}
@@ -543,10 +539,10 @@ export function AdminPortal({
                 </div>
 
                 <div className="admin-kpi-card">
-                  <span className="admin-eyebrow">En proceso ahora</span>
+                  <span className="admin-eyebrow">Encargos abiertos</span>
                   <strong className="admin-kpi-number">{activeEncargos.length}</strong>
                   <span className="admin-kpi-meta">
-                    {countRecibido} recib. · {countLavado} lav. · {countSecado} sec. · {countListo} listos
+                    {countRecibido} recibidos · {countLavado + countSecado} en ciclo · {countListo} listos
                   </span>
                 </div>
 
@@ -559,12 +555,12 @@ export function AdminPortal({
                     {formatMxnCurrency(totals.pendingCents)}
                   </strong>
                   <span className="admin-kpi-meta">
-                    {pendingPaymentOrders.length} orden(es) con saldo pendiente
+                    {pendingPaymentOrders.length} {pendingPaymentOrders.length === 1 ? 'orden con saldo' : 'órdenes con saldo'}
                   </span>
                 </div>
 
                 <div className="admin-kpi-card">
-                  <span className="admin-eyebrow">Mezcla de cobro</span>
+                  <span className="admin-eyebrow">Métodos de pago</span>
                   <div className="stacked-bar-track compact" style={{ marginTop: 6 }}>
                     <div className="stacked-bar-seg seg-cash" style={{ width: `${cashPct}%` }} title={`Efectivo ${cashPct}%`} />
                     <div className="stacked-bar-seg seg-card" style={{ width: `${cardPct}%` }} title={`Tarjeta ${cardPct}%`} />
@@ -582,13 +578,11 @@ export function AdminPortal({
               <section className="card" data-tour-id="admin-pipeline">
                 <div className="section-head" style={{ marginBottom: 12 }}>
                   <div>
-                    <h2>Operación en vivo · Órdenes activas</h2>
-                    <p>Supervisa en tiempo real qué se está lavando, secando o esperando entrega</p>
+                    <h2>Órdenes activas</h2>
                   </div>
-                  <span className="badge badge-info">{pipelineOrders.length} en vista</span>
                 </div>
 
-                <div className="pipeline-stage-strip" role="group" aria-label="Filtrar pipeline de órdenes">
+                <div className="pipeline-stage-strip" role="group" aria-label="Filtrar órdenes por etapa">
                   {(
                     [
                       { id: 'activas', label: 'Activas', count: activeEncargos.length, tone: 'primary' },
@@ -614,16 +608,13 @@ export function AdminPortal({
 
                 {pipelineOrders.length === 0 ? (
                   <p className="muted" style={{ margin: '8px 0 0', fontSize: '0.88rem' }}>
-                    Sin órdenes en esta etapa para el alcance seleccionado.
+                    No hay órdenes en esta etapa.
                   </p>
                 ) : (
                   <div className="admin-live-orders-grid">
                     {pipelineOrders.slice(0, 12).map((order) => {
                       const pending = getOrderPendingCents(state, order.id);
                       const branchName = getBranchDisplayName(state, order.branchId);
-                      const stageLabel = order.encargoStage
-                        ? STAGE_LABELS[order.encargoStage]
-                        : 'Autoservicio';
                       const dateTimeStr = new Date(order.createdAt).toLocaleString('es-MX', {
                         day: '2-digit',
                         month: 'short',
@@ -647,17 +638,7 @@ export function AdminPortal({
                               <strong>{order.folio}</strong>
                               <span className="badge badge-info">{branchName}</span>
                             </div>
-                            <span
-                              className={`badge ${
-                                order.encargoStage === 'listo'
-                                  ? 'badge-success'
-                                  : order.encargoStage === 'lavado' || order.encargoStage === 'secado'
-                                    ? 'badge-info'
-                                    : 'badge-warning'
-                              }`}
-                            >
-                              {stageLabel}
-                            </span>
+                            <OrderStageBadge stage={order.encargoStage} />
                           </div>
                           <div className="admin-live-order-mid">
                             <span>{order.customerAlias || 'Mostrador'}</span>
@@ -673,7 +654,7 @@ export function AdminPortal({
                             {pending > 0 ? (
                               <small className="badge badge-warning">Pend. {formatMxnCurrency(pending)}</small>
                             ) : (
-                              <small style={{ color: 'var(--success)', fontWeight: 700 }}>Pagado</small>
+                              <small className="badge badge-success">Pagado</small>
                             )}
                           </div>
                         </button>
@@ -688,8 +669,7 @@ export function AdminPortal({
                 <section className="card">
                   <div className="section-head">
                     <div>
-                      <h2>Salud por sucursal</h2>
-                      <p>Toca una sucursal para inspeccionar caja, cortes y órdenes activas</p>
+                      <h2>Por sucursal</h2>
                     </div>
                     <Building2 size={18} aria-hidden="true" />
                   </div>
@@ -761,7 +741,7 @@ export function AdminPortal({
                               className="btn btn-primary btn-sm"
                               onClick={() => openBranchInspector(bId, 'caja')}
                             >
-                              Inspeccionar sucursal
+                              Ver caja
                               <ArrowUpRight size={14} aria-hidden="true" />
                             </button>
                             <button
@@ -781,12 +761,8 @@ export function AdminPortal({
                 <section className="card insight-card">
                   <div className="section-head">
                     <div>
-                      <h2>Tendencia de ingresos</h2>
-                      <p>
-                        {trend.anchoredToHistory
-                          ? `Últimos 7 días con actividad (${trendRangeLabel})`
-                          : `Últimos 7 días confirmados (${trendRangeLabel})`}
-                      </p>
+                      <h2>Cobros por día</h2>
+                      <p>{trendRangeLabel}{trend.anchoredToHistory ? ' · Última semana con cobros' : ''}</p>
                     </div>
                   </div>
                   <div className="chart-summary">
@@ -800,9 +776,7 @@ export function AdminPortal({
                     <span>
                       {selectedDayIdx !== null
                         ? dayLabelFmt.format(days[selectedDayIdx].date)
-                        : trend.historicalTotalCents !== trend.periodTotalCents
-                          ? `Ventana 7 días · Histórico: ${formatMxnCurrency(trend.historicalTotalCents)}`
-                          : 'Total 7 días'}
+                        : 'Total del periodo'}
                     </span>
                   </div>
                   <div className="histogram" aria-label="Ingresos consolidados por día">
@@ -947,22 +921,16 @@ export function AdminPortal({
                                       {formatMxnCurrency(m.expectedCashCents)}
                                     </td>
                                     <td role="cell" data-label="Contado" className="num">
-                                      {shift.status === 'cerrado' ? formatMxnCurrency(m.countedCashCents) : '—'}
+                                      {m.countedCashCents !== null ? formatMxnCurrency(m.countedCashCents) : shift.status === 'cerrado' ? 'Sin arqueo' : '—'}
                                     </td>
                                     <td
                                       role="cell"
                                       data-label="Diferencia"
                                       className={`num ${
-                                        shift.status === 'cerrado'
-                                          ? m.differenceCents < 0
-                                            ? 'diff-neg'
-                                            : m.differenceCents > 0
-                                              ? 'diff-pos'
-                                              : ''
-                                          : ''
+                                        (m.differenceCents ?? 0) < 0 ? 'diff-neg' : (m.differenceCents ?? 0) > 0 ? 'diff-pos' : ''
                                       }`}
                                     >
-                                      {shift.status === 'cerrado'
+                                      {m.differenceCents !== null
                                         ? `${m.differenceCents > 0 ? '+' : ''}${formatMxnCurrency(m.differenceCents)}`
                                         : '—'}
                                     </td>
@@ -1002,7 +970,7 @@ export function AdminPortal({
                       </h2>
                       {(state.nightClosings ?? []).filter((nc) => scopedSet.has(nc.branchId)).length === 0 ? (
                         <p className="muted" style={{ margin: 0 }}>
-                          Aún no hay reportes de cierre guardados. Selecciona una sucursal arriba para gestionar su caja y cierres.
+                          Aún no hay cierres registrados.
                         </p>
                       ) : (
                         <div style={{ display: 'grid', gap: 10 }}>
@@ -1085,7 +1053,7 @@ export function AdminPortal({
                   activeBranchId={activeBranchId}
                   scopeBranch={scopeBranch}
                   role={activeRole}
-                  localFallbackActive={shared.expensesLocalFallback}
+                  legacyOfflineEdits={shared.legacyOfflineEdits}
                   onUpsertSupply={(branch, supply) => run(branch, { action: 'upsertSupplyItem', supply })}
                   onDeleteSupply={(branch, supplyId) => run(branch, { action: 'deleteSupplyItem', supplyId })}
                   onUpsertExpense={(branch, expense) => run(branch, { action: 'upsertExpense', expense })}
@@ -1148,10 +1116,8 @@ export function AdminPortal({
                   onSignOut={shared.signOut}
                   onUpdatePassword={shared.updatePassword}
                   modeSwitcher={{
-                    title: 'Vista de Empleado / Mostrador',
-                    description:
-                      'Cambia a la interfaz operativa de Mostrador (POS, creación rápida de órdenes y entrega) que usan los empleados en tienda.',
-                    buttonLabel: 'Pasar a vista de Mostrador (Empleado)',
+                    title: 'Vista de trabajo',
+                    buttonLabel: 'Ir a Mostrador',
                     onSwitch: onSwitchToEmployeeView,
                   }}
                 />
@@ -1349,17 +1315,7 @@ export function AdminPortal({
                           >
                             <div className="admin-live-order-top">
                               <strong>{order.folio}</strong>
-                              <span
-                                className={`badge ${
-                                  order.encargoStage === 'listo'
-                                    ? 'badge-success'
-                                    : order.encargoStage
-                                      ? 'badge-info'
-                                      : 'badge-warning'
-                                }`}
-                              >
-                                {order.encargoStage ? STAGE_LABELS[order.encargoStage] : 'Autoservicio'}
-                              </span>
+                              <OrderStageBadge stage={order.encargoStage} />
                             </div>
                             <div className="admin-live-order-mid">
                               <span>{order.customerAlias || 'Mostrador'}</span>
@@ -1375,7 +1331,7 @@ export function AdminPortal({
                               {pending > 0 ? (
                                 <small className="badge badge-warning">Pend. {formatMxnCurrency(pending)}</small>
                               ) : (
-                                <small style={{ color: 'var(--success)', fontWeight: 700 }}>Pagado</small>
+                                <small className="badge badge-success">Pagado</small>
                               )}
                             </div>
                           </button>
@@ -1406,7 +1362,7 @@ export function AdminPortal({
                                 m.status === 'disponible'
                                   ? 'badge-success'
                                   : m.status === 'en_uso'
-                                    ? 'badge-info'
+                                    ? 'badge-progress'
                                     : 'badge-danger'
                               }`}
                             >

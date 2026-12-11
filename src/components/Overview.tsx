@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Banknote, CalendarDays, Plus, ScrollText, Wallet, WashingMachine } from 'lucide-react';
+import { ArrowRight, Banknote, Plus, ScrollText, Wallet } from 'lucide-react';
 import { formatMxn, formatMxnCurrency } from '../domain/money';
 import {
   ENCARGO_STAGES,
@@ -39,21 +39,21 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
   const rangeLabel = `${shortDate.format(trend.startDate)} – ${shortDate.format(trend.endDate)}`;
 
   const kpis = [
-    { label: 'Cobrado', value: formatMxnCurrency(summary.totalConfirmedCents), note: 'Pagos confirmados', filter: undefined },
-    { label: 'Por cobrar', value: formatMxnCurrency(summary.pendingCents), note: 'Ver saldos pendientes', filter: 'pendientes', warn: summary.pendingCents > 0 },
-    { label: 'Listos para entregar', value: String(ready), note: 'Ver encargos listos', filter: 'listo' },
-    { label: 'Órdenes en sucursal', value: String(orders.length), note: 'Ir al listado', filter: 'todas' },
+    { label: 'Cobrado histórico', value: formatMxnCurrency(summary.totalConfirmedCents), filter: undefined },
+    { label: 'Por cobrar', value: formatMxnCurrency(summary.pendingCents), filter: 'pendientes', warn: summary.pendingCents > 0 },
+    { label: 'Listos para entregar', value: String(ready), filter: 'listo' },
+    { label: 'Órdenes registradas', value: String(orders.length), filter: 'todas' },
   ];
 
   return (
     <div className="dashboard">
       <div className="page-intro">
         <div>
-          <h1>Resumen · {branchName}</h1>
+          <h1>Inicio</h1>
           <p style={{ textTransform: 'capitalize' }}>{dayLabel.format(today)}</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={onNew}>
-          <Plus size={17} /> Nueva orden
+          <Plus size={17} aria-hidden="true" /> Nueva orden
         </button>
       </div>
 
@@ -71,17 +71,14 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
       )}
 
       <div className="kpi-strip" data-tour="overview-stats">
-        {kpis.map(({ label, value, note, filter, warn }) => {
+        {kpis.map(({ label, value, filter, warn }) => {
           const inner = (
             <>
               <span className="kpi-label">{label}</span>
               <strong className="kpi-value" style={warn ? { color: 'var(--warning)' } : undefined}>
                 {value}
               </strong>
-              <span className="kpi-note">
-                {note}
-                {filter && <ArrowRight size={13} aria-hidden="true" />}
-              </span>
+              {filter && <ArrowRight className="kpi-link-icon" size={15} aria-hidden="true" />}
             </>
           );
           return filter ? (
@@ -100,12 +97,9 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
         <section className="card insight-card">
           <div className="section-head">
             <div>
-              <h2>Cobros de la semana</h2>
-              <p>Importes confirmados por día ({rangeLabel})</p>
+              <h2>Cobros por día</h2>
+              <p>{rangeLabel}{trend.anchoredToHistory ? ' · Última semana con cobros' : ''}</p>
             </div>
-            <span className="date-chip">
-              <CalendarDays size={15} /> {trend.anchoredToHistory ? 'Últimos 7 días activos' : 'Últimos 7 días'}
-            </span>
           </div>
           <div className="chart-summary">
             <Banknote size={17} aria-hidden="true" />
@@ -119,9 +113,7 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
             <span>
               {selectedDayIdx !== null
                 ? dayLabel.format(days[selectedDayIdx].date)
-                : trend.historicalTotalCents !== trend.periodTotalCents
-                  ? `Ventana 7 días · Histórico: ${formatMxnCurrency(trend.historicalTotalCents)}`
-                  : '7 días (toca un día para ver detalle)'}
+                : 'Total del periodo'}
             </span>
           </div>
           <div className="histogram" aria-label="Importes por día">
@@ -154,9 +146,7 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
           <div className="section-head">
             <div>
               <h2>Encargos por etapa</h2>
-              <p>Órdenes activas de {branchName}</p>
             </div>
-            <WashingMachine size={20} aria-hidden="true" />
           </div>
           <div className="stage-list">
             {ENCARGO_STAGES.filter((stage) => stage.id !== 'entregado').map((stage) => (
@@ -180,7 +170,6 @@ export function Overview({ state, branchId, onNew, onOrders, onOpenCaja }: Props
         <div className="section-head">
           <div>
             <h2>Órdenes recientes</h2>
-            <p>Últimos movimientos de {branchName}</p>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOrders()}>
             Ver órdenes <ArrowRight size={15} />

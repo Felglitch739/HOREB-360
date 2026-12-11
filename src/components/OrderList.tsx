@@ -1,3 +1,5 @@
+import { Button } from '@heroui/react/button';
+import { Input } from '@heroui/react/input';
 import { useState } from 'react';
 import {
   ArrowRight,
@@ -137,35 +139,35 @@ export function OrderList({
           <div className="card-title-actions">
             {ordersOnly && (
               <div className="view-toggle-group" role="group" aria-label="Modo de vista">
-                <button
+                <Button
                   type="button"
                   className={`view-toggle-btn${viewMode === 'lista' ? ' active' : ''}`}
                   aria-pressed={viewMode === 'lista'}
-                  onClick={() => setViewMode('lista')}
+                  onPress={() => setViewMode('lista')}
                 >
                   <List size={15} aria-hidden="true" />
                   <span>Lista</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={`view-toggle-btn${viewMode === 'kanban' ? ' active' : ''}`}
                   aria-pressed={viewMode === 'kanban'}
-                  onClick={() => setViewMode('kanban')}
+                  onPress={() => setViewMode('kanban')}
                 >
                   <Columns3 size={15} aria-hidden="true" />
                   <span>Kanban</span>
-                </button>
+                </Button>
               </div>
             )}
-            <button
+            <Button
               type="button"
               className="btn btn-secondary btn-sm"
-              disabled={visibleOrders.length === 0}
-              onClick={() => exportOrdersToExcel(state, visibleOrders, branchId)}
+              isDisabled={visibleOrders.length === 0}
+              onPress={() => exportOrdersToExcel(state, visibleOrders, branchId)}
             >
               <FileSpreadsheet size={15} aria-hidden="true" />
               <span>Excel</span>
-            </button>
+            </Button>
           </div>
         </h2>
       )}
@@ -174,20 +176,20 @@ export function OrderList({
         <label className="search-field">
           <Search size={17} aria-hidden="true" />
           <span className="sr-only">Buscar por folio o cliente</span>
-          <input
+          <Input
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Buscar por folio o cliente"
           />
           {query && (
-            <button
+            <Button
               type="button"
               className="search-clear-btn"
               aria-label="Limpiar búsqueda"
-              onClick={() => onQueryChange('')}
+              onPress={() => onQueryChange('')}
             >
               <X size={15} aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </label>
         <CustomSelect
@@ -207,26 +209,26 @@ export function OrderList({
             { id: '7dias', label: 'Últimos 7 días' },
           ] as const
         ).map((pill) => (
-          <button
+          <Button
             key={pill.id}
             type="button"
             className={`filter-pill${dateRange === pill.id ? ' active' : ''}`}
             aria-pressed={dateRange === pill.id}
-            onClick={() => setDateRange(pill.id)}
+            onPress={() => setDateRange(pill.id)}
           >
             {pill.label}
-          </button>
+          </Button>
         ))}
         {embedded && (
-          <button
+          <Button
             type="button"
             className="filter-pill filter-pill-action"
-            disabled={visibleOrders.length === 0}
-            onClick={() => exportOrdersToExcel(state, visibleOrders, branchId)}
+            isDisabled={visibleOrders.length === 0}
+            onPress={() => exportOrdersToExcel(state, visibleOrders, branchId)}
           >
             <FileSpreadsheet size={13} aria-hidden="true" />
             Excel
-          </button>
+          </Button>
         )}
       </div>
 
@@ -242,7 +244,7 @@ export function OrderList({
       {visibleOrders.length === 0 ? (
         <p className="muted">
           {branchOrdersCount
-            ? 'No hay órdenes que coincidan con el filtro seleccionado.'
+            ? 'Ninguna orden coincide con los filtros.'
             : 'Aún no hay órdenes en esta sucursal.'}
         </p>
       ) : showKanban ? (
@@ -300,50 +302,50 @@ export function OrderList({
                             )}
                             <div className="kanban-card-actions">
                               {pendingCents > 0 && !paymentLines.some((l) => l.status === 'pendiente') && order.totalCents > 0 && (
-                                <button
+                                <Button
                                   type="button"
                                   className="btn btn-primary btn-sm"
-                                  disabled={!hasOpenShift && !activeCheckout}
-                                  onClick={(event) => onStartCheckout(order, event.currentTarget)}
+                                  isDisabled={!hasOpenShift && !activeCheckout}
+                                  onPress={(event) => onStartCheckout(order, event.target instanceof HTMLElement ? event.target : null)}
                                 >
                                   {activeCheckout ? 'En cobro' : paymentLines.length > 0 ? 'Cobrar saldo' : 'Cobrar'}
-                                </button>
+                                </Button>
                               )}
                               {stage.nextLabel && (
-                                <button
+                                <Button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
-                                  disabled={busyKanbanId !== null}
-                                  onClick={() =>
+                                  isDisabled={busyKanbanId !== null}
+                                  onPress={() =>
                                     void runKanbanAction(`adv-${order.id}`, () => onAdvanceEncargo(order.id))
                                   }
                                 >
                                   {stage.nextLabel}
                                   <ArrowRight size={13} aria-hidden="true" />
-                                </button>
+                                </Button>
                               )}
                               {deliverCheck.allowed && (
-                                <button
+                                <Button
                                   type="button"
                                   className="btn btn-success btn-sm"
-                                  disabled={busyKanbanId !== null}
-                                  onClick={() =>
+                                  isDisabled={busyKanbanId !== null}
+                                  onPress={() =>
                                     void runKanbanAction(`del-${order.id}`, () => onDeliverEncargo(order.id))
                                   }
                                 >
                                   <PackageCheck size={14} aria-hidden="true" />
                                   Entregar
-                                </button>
+                                </Button>
                               )}
                               {pendingCents === 0 && (
-                                <button
+                                <Button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
                                   aria-label={`Ticket ${order.folio}`}
-                                  onClick={() => onOpenTicket(order.id)}
+                                  onPress={() => onOpenTicket(order.id)}
                                 >
                                   <Receipt size={14} aria-hidden="true" />
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </article>
@@ -360,13 +362,13 @@ export function OrderList({
               <span>
                 Hay <strong>{nonKanbanCount}</strong> orden(es) de autoservicio o ya entregadas.
               </span>
-              <button
+              <Button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setViewMode('lista')}
+                onPress={() => setViewMode('lista')}
               >
                 Ver todas en Lista
-              </button>
+              </Button>
             </div>
           )}
         </>

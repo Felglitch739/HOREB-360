@@ -137,7 +137,7 @@ export interface DbNightClosingRow {
   shift_number: number | null;
   was_auto_closed: boolean;
   expected_cash_cents: number;
-  counted_cash_cents: number;
+  counted_cash_cents: number | null;
   confirmed_card_cents: number;
   confirmed_transfer_cents: number;
   pending_transfer_cents: number;
@@ -159,7 +159,7 @@ export function mapDbNightClosing(row: DbNightClosingRow): NightClosingReport {
     shiftNumber: row.shift_number,
     wasAutoClosed: row.was_auto_closed,
     expectedCashCents: row.expected_cash_cents,
-    countedCashCents: row.counted_cash_cents,
+    countedCashCents: row.was_auto_closed || row.shift_id === null ? null : row.counted_cash_cents,
     confirmedCardCents: row.confirmed_card_cents,
     confirmedTransferCents: row.confirmed_transfer_cents,
     pendingTransferCents: row.pending_transfer_cents,

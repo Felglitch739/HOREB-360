@@ -245,58 +245,58 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
     id: 'recorrido-general-admin',
     scope: 'admin',
     featured: true,
-    title: 'Recorrido general · Portal de Dirección',
-    subtitle: 'Paseo rápido de 6 pasos por todas las pestañas de administrador: KPIs, 44 máquinas, cortes, gastos y clientes.',
-    badge: 'Vista general',
-    durationLabel: '6 pasos · ~90 seg',
+    title: 'Recorrido por Dirección',
+    subtitle: 'Qué revisar en cada pantalla del panel de encargado.',
+    badge: 'Dirección',
+    durationLabel: '6 pasos',
     steps: [
       {
         tab: 'inicio',
         adminTab: 'resumen',
         selector: '[data-tour-id="admin-kpis"]',
-        title: '1. Centro de Control',
+        title: 'Centro de Control',
         description:
-          'Resumen ejecutivo de Lomas y Treviño: ingresos en $ MXN, órdenes en proceso, saldo por cobrar, mezcla de cobro y tendencia semanal.',
+          'Resumen de Lomas y Treviño: ventas cobradas, órdenes abiertas, saldos por cobrar y gráfica semanal.',
       },
       {
         tab: 'equipos',
         adminTab: 'equipos',
         selector: '[data-tour-id="floor-summary"]',
-        title: '2. Mapa Visual de Equipos (44 máquinas)',
+        title: 'Mapa de equipos',
         description:
-          'Supervisa en planta las 22 máquinas de Lomas y 22 de Treviño (11 lavadoras + 11 secadoras cada una), filtrando disponibles, en uso o fuera de servicio.',
+          'Las 44 máquinas de Lomas y Treviño. Filtra libres, en uso o fuera de servicio.',
       },
       {
         tab: 'caja',
         adminTab: 'finanzas',
         selector: '[data-tour-page="finanzas"]',
-        title: '3. Finanzas, Turnos y Cortes',
+        title: 'Finanzas y cortes',
         description:
-          'Consulta cortes abiertos o cerrados por sucursal, valida transferencias bancarias y descarga reportes consolidados a Excel.',
+          'Revisa turnos abiertos, confirma transferencias y descarga reportes en Excel.',
       },
       {
         tab: 'admin',
         adminTab: 'gastos',
         selector: '[data-tour-id="gastos-kpis"]',
-        title: '4. Gastos, Insumos y Ganancia Neta',
+        title: 'Gastos y ganancia',
         description:
-          'Registra compras de jabón o gastos operativos (renta, luz, gas, sueldos) y calcula la ganancia neta real por semana, mes o fecha.',
+          'Anota compras de insumos y gastos de tienda para ver cuánto quedó libre.',
       },
       {
         tab: 'clientes',
         adminTab: 'clientes',
         selector: '[data-tour-page="clientes"]',
-        title: '5. Clientes, Lealtad 10+1 y Rifa Anual',
+        title: 'Clientes y rifa',
         description:
-          'Consulta clientes por sucursal, revisa su progreso hacia su combo gratis y gestiona boletos y sorteos anuales.',
+          'Consulta sellos de lealtad 10+1 y los boletos para la rifa anual.',
       },
       {
         tab: 'ajustes',
         adminTab: 'ajustes',
         selector: '[data-tour-page="ajustes"]',
-        title: '6. Ajustes y cambio a Mostrador',
+        title: 'Ajustes y mostrador',
         description:
-          'Edita precios del catálogo, agrega servicios nuevos, cambia contraseñas o entra a la vista operativa de Mostrador cuando lo necesites.',
+          'Cambia precios, agrega productos o pásate a la vista de Mostrador.',
       },
     ],
   },
@@ -304,76 +304,76 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
     id: 'recorrido-general-pos',
     scope: 'pos',
     featured: true,
-    title: 'Recorrido general · Mostrador y Operación',
-    subtitle: 'Paseo rápido de 7 pasos por cada pestaña que usa el personal en tienda: cobrar, entregar y cerrar turno.',
-    badge: 'Vista general',
-    durationLabel: '7 pasos · ~2 min',
+    title: 'Recorrido por Mostrador',
+    subtitle: 'Lo básico del turno: cobrar, entregar y cerrar caja.',
+    badge: 'Mostrador',
+    durationLabel: '7 pasos',
     steps: [
       {
         tab: 'inicio',
         adminTab: 'resumen',
         selector: '[data-tour="overview-stats"]',
-        title: '1. Inicio de turno',
+        title: 'Inicio del turno',
         description:
-          'Muestra ventas del turno actual, saldo pendiente por cobrar y accesos rápidos para abrir Mostrador o atender órdenes pendientes.',
+          'Muestra lo cobrado en el turno, saldos pendientes y accesos directos.',
       },
       {
         tab: 'mostrador',
         adminTab: 'resumen',
         selector: '#checkout-form',
-        title: '2. Mostrador (POS)',
+        title: 'Mostrador',
         description:
-          'Crea ventas de Autoservicio o Encargo en segundos, da de alta clientes frecuentes, elige pago completo/anticipo/al recoger y cobra.',
+          'Registra ventas de autoservicio o encargo, agrega cliente y cobra.',
       },
       {
         tab: 'ordenes',
         adminTab: 'resumen',
         selector: '[data-tour="orders-panel"]',
-        title: '3. Órdenes y tablero Kanban',
+        title: 'Órdenes y entrega',
         description:
-          'Rastrea cada folio (Recibido → Lavado → Secado → Listo → Entregado), cobra saldos pendientes y envía avisos por WhatsApp.',
+          'Mueve cada folio de lavado a listo y entrega. Aquí cobras saldos y avisas por WhatsApp.',
       },
       {
         tab: 'equipos',
         adminTab: 'equipos',
         selector: '[data-tour-page="equipos"]',
-        title: '4. Equipos de sucursal',
+        title: 'Equipos de sucursal',
         description:
-          'Verifica qué lavadoras y secadoras están libres, en uso o en mantenimiento preventivo antes de asignar una orden.',
+          'Checa qué lavadora o secadora está libre antes de asignarla a una orden.',
       },
       {
         tab: 'clientes',
         adminTab: 'clientes',
         selector: '[data-tour-page="clientes"]',
-        title: '5. Clientes y programa 10+1',
+        title: 'Clientes y sellos',
         description:
-          'Busca clientes por nombre o teléfono, crea fichas nuevas y revisa sus combos gratis y boletos acumulados.',
+          'Busca por nombre o teléfono, da de alta clientes y revisa sus combos gratis.',
       },
       {
         tab: 'caja',
         adminTab: 'finanzas',
         selector: '[data-tour="caja-panel"]',
-        title: '6. Caja y arqueo',
+        title: 'Caja y corte',
         description:
-          'Cuenta billetes y monedas, registra retiros o entradas de efectivo, confirma transferencias y cierra el turno al final del día.',
+          'Cuenta billetes y monedas, anota salidas de dinero y cierra el turno.',
       },
       {
         tab: 'ajustes',
         adminTab: 'ajustes',
         selector: '[data-tour-page="ajustes"]',
-        title: '7. Ajustes de mostrador',
+        title: 'Ajustes de sucursal',
         description:
-          'Configura impresora térmica (80 mm / 58 mm), revisa el manual o regresa al Portal de Dirección si tienes permiso de administrador.',
+          'Configura el rollo del ticket (80 mm o 58 mm), abre el manual o vuelve a Dirección.',
       },
     ],
   },
   {
     id: 'orden-completa',
     scope: 'pos',
-    title: '1. Orden completa: cliente nuevo a cobro',
-    subtitle: 'Observa en vivo cómo se registra un cliente letra por letra, se arma el carrito, se calcula cambio y se guarda la orden.',
-    badge: 'Mostrador POS',
-    durationLabel: '4 pasos · Animado',
+    title: 'Orden nueva con cliente y cobro',
+    subtitle: 'Alta de cliente, suma de servicios y cobro en efectivo.',
+    badge: 'Mostrador',
+    durationLabel: '4 pasos',
     steps: [
       {
         tab: 'mostrador',
@@ -381,13 +381,13 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         selector: '[data-tour-id="pos-service-toggle"]',
         title: 'Elige Autoservicio o Encargo',
         description:
-          'Indica si el cliente lava en el momento (Autoservicio) o si deja su ropa para seguimiento por etapas (Encargo).',
-        simLabel: 'Ver cambio a "Encargo"',
+          'Autoservicio si el cliente lava aquí; Encargo si deja la ropa para lavar y entregar después.',
+        simLabel: 'Cambiar a Encargo',
         demoActions: [
           {
             type: 'click',
             selector: '[data-tour-id="pos-service-encargo"]',
-            caption: 'Seleccionando servicio "Encargo"...',
+            caption: 'Cambiando a Encargo…',
           },
         ],
       },
@@ -395,45 +395,45 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'mostrador',
         adminTab: 'clientes',
         selector: '[data-tour-id="pos-new-customer-btn"]',
-        title: 'Registra un cliente nuevo en vivo',
+        title: 'Registra al cliente sin salir',
         description:
-          'Haz clic en "Nuevo cliente", captura nombre completo, teléfono de 10 dígitos, autoriza WhatsApp y guarda la ficha sin salir del mostrador.',
-        tip: 'Mira cómo el tutorial abre el panel, teclea los datos ficticios y selecciona a la clienta automáticamente.',
-        simLabel: 'Animar alta de "Ana Sofía Garza (Demo)"',
+          'Abre Nuevo cliente y registra su nombre y teléfono. Marca WhatsApp si el cliente autorizó los avisos.',
+        tip: 'Puedes cobrar sin ficha si va de paso.',
+        simLabel: 'Llenar alta de prueba',
         demoActions: [
           {
             type: 'click',
             selector: '[data-tour-id="pos-new-customer-btn"]',
             onlyIfMissingSelector: '[data-tour-id="pos-new-customer-name"]',
-            caption: 'Abriendo formulario de nuevo cliente...',
+            caption: 'Abriendo alta de cliente…',
           },
           {
             type: 'type',
             selector: '[data-tour-id="pos-new-customer-name"]',
             text: 'Ana Sofía Garza (Demo)',
-            caption: 'Escribiendo nombre: Ana Sofía Garza (Demo)',
+            caption: 'Escribiendo nombre de prueba…',
           },
           {
             type: 'type',
             selector: '[data-tour-id="pos-new-customer-phone"]',
             text: '8685550192',
-            caption: 'Escribiendo teléfono: 8685550192',
+            caption: 'Escribiendo teléfono…',
           },
           {
             type: 'check',
             selector: '[data-tour-id="pos-new-customer-consent"]',
             checked: true,
-            caption: 'Marcando autorización de WhatsApp...',
+            caption: 'Activando aviso por WhatsApp…',
           },
           {
             type: 'pause',
             ms: 450,
-            caption: 'Confirmando ficha del cliente...',
+            caption: 'Guardando ficha…',
           },
           {
             type: 'click',
             selector: '[data-tour-id="pos-new-customer-save"]',
-            caption: 'Guardando ficha y seleccionando cliente...',
+            caption: 'Cliente guardado en práctica.',
           },
         ],
         simulate: (state, branchId) => {
@@ -455,15 +455,15 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'mostrador',
         adminTab: 'equipos',
         selector: '.pos-catalog-grid',
-        title: 'Agrega servicios al carrito',
+        title: 'Suma servicios al pedido',
         description:
-          'Toca el botón + de cualquier servicio para armar la orden. Si es encargo, también puedes elegir Pago completo, Anticipo parcial o Al recoger.',
-        simLabel: 'Animar suma de 2 combos ($140.00)',
+          'Toca + en cada servicio. En encargo eliges si paga completo, deja anticipo o paga al recoger.',
+        simLabel: 'Sumar 2 combos ($140)',
         demoActions: [
           {
             type: 'click',
             selector: '[data-tour-id="pos-catalog-add-combo"]',
-            caption: 'Agregando 1° Combo Lavado + Secado ($70)...',
+            caption: 'Agregando primer combo ($70)…',
           },
           {
             type: 'pause',
@@ -472,7 +472,7 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
           {
             type: 'click',
             selector: '[data-tour-id="pos-catalog-add-combo"]',
-            caption: 'Agregando 2° Combo Lavado + Secado ($140 total)...',
+            caption: 'Agregando segundo combo ($140)…',
           },
         ],
       },
@@ -480,26 +480,26 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'mostrador',
         adminTab: 'finanzas',
         selector: '.pos-payment-col',
-        title: 'Cobra y emite la orden',
+        title: 'Cobra y guarda el folio',
         description:
-          'Captura el efectivo recibido (o elige Tarjeta, Transferencia o Mixto), verifica el cambio calculado al instante y guarda la orden.',
-        simLabel: 'Animar cobro con billete de $200 y guardar',
+          'Anota el billete recibido o cambia a Tarjeta, Transferencia o Mixto. El cambio sale solo.',
+        simLabel: 'Cobrar con $200 y guardar',
         demoActions: [
           {
             type: 'type',
             selector: '#cash-received-input',
             text: '200',
-            caption: 'Capturando $200.00 en efectivo (calcula $60 de cambio)...',
+            caption: 'Capturando $200 en efectivo ($60 de cambio)…',
           },
           {
             type: 'pause',
             ms: 550,
-            caption: 'Listo para guardar orden y generar folio...',
+            caption: 'Guardando folio…',
           },
           {
             type: 'click',
             selector: '[data-tour-id="pos-submit-order"]',
-            caption: 'Guardando orden pagada en el sistema...',
+            caption: 'Orden guardada en práctica.',
           },
         ],
         simulate: (state, branchId) => {
@@ -521,24 +521,24 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
   {
     id: 'equipos-monitoreo',
     scope: 'admin',
-    title: '2. Mapa visual de 44 máquinas y filtros',
-    subtitle: 'Supervisa en tiempo real disponibilidad, ciclos en uso y mantenimiento en Lomas y Treviño.',
-    badge: 'Dirección · Equipos',
-    durationLabel: '3 pasos · Animado',
+    title: 'Mapa de máquinas y filtros',
+    subtitle: 'Revisa lavadoras y secadoras en uso o paradas.',
+    badge: 'Equipos',
+    durationLabel: '3 pasos',
     steps: [
       {
         tab: 'equipos',
         adminTab: 'equipos',
         selector: '[data-tour-id="floor-summary"]',
-        title: 'Prueba los filtros por estado',
+        title: 'Filtra por estado',
         description:
-          'Alterna entre Disponibles, En uso y Fuera de servicio para ubicar al instante las lavadoras y secadoras que requieren atención.',
-        simLabel: 'Animar recorrido por los filtros',
+          'Cambia entre Disponibles, En uso y Fuera de servicio para ubicar rápido cada equipo.',
+        simLabel: 'Probar filtros',
         demoActions: [
           {
             type: 'click',
             selector: '[data-tour-id="floor-filter-en_uso"]',
-            caption: 'Filtrando máquinas En uso...',
+            caption: 'Mostrando equipos en uso…',
           },
           {
             type: 'pause',
@@ -547,7 +547,7 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
           {
             type: 'click',
             selector: '[data-tour-id="floor-filter-fuera_de_servicio"]',
-            caption: 'Filtrando máquinas Fuera de servicio...',
+            caption: 'Mostrando fuera de servicio…',
           },
           {
             type: 'pause',
@@ -556,7 +556,7 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
           {
             type: 'click',
             selector: '[data-tour-id="floor-filter-todos"]',
-            caption: 'Mostrando las 44 máquinas nuevamente...',
+            caption: 'Mostrando todas de nuevo.',
           },
         ],
       },
@@ -564,18 +564,18 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'equipos',
         adminTab: 'equipos',
         selector: '.floor-tile-grid, .machine-grid',
-        title: 'Inspecciona ciclos activos y folios',
+        title: 'Revisa folios asignados',
         description:
-          'Cada equipo en uso muestra su tambor animado, el folio asignado y el tiempo estimado restante para responder rápido a clientes.',
+          'Cada equipo ocupado muestra su folio y tiempo restante para contestar rápido en mostrador.',
       },
       {
         tab: 'equipos',
         adminTab: 'equipos',
         selector: '[data-tour-id="floor-add-machine-btn"], .equipos-toolbar',
-        title: 'Agrega una lavadora o secadora',
+        title: 'Da de alta un equipo',
         description:
-          'Desde "Agregar equipo" puedes registrar nuevas máquinas con código, modelo LG y capacidad en kg.',
-        simLabel: 'Simular alta de lavadora demo',
+          'Usa Agregar equipo para capturar clave, tipo y capacidad en kilos.',
+        simLabel: 'Agregar lavadora de prueba',
         simulate: (state, branchId) => {
           const codeNum = getBranchMachines(state, branchId).length + 1;
           const res = upsertMachine(
@@ -596,61 +596,61 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
   {
     id: 'gastos-ganancia',
     scope: 'admin',
-    title: '3. Gastos, catálogo de insumos y ganancia neta',
-    subtitle: 'Observa cómo capturar una compra de jabón con cálculo automático y ver la ganancia neta en vivo.',
-    badge: 'Dirección · Finanzas',
-    durationLabel: '3 pasos · Animado',
+    title: 'Gastos e insumos de sucursal',
+    subtitle: 'Registra compras y ve cuánto queda de ganancia.',
+    badge: 'Finanzas',
+    durationLabel: '3 pasos',
     steps: [
       {
         tab: 'admin',
         adminTab: 'gastos',
         selector: '[data-tour-id="gastos-kpis"]',
-        title: 'Ingresos, Gastos y Ganancia Neta',
+        title: 'Ingresos contra gastos',
         description:
-          'Los 4 indicadores superiores restan automáticamente tus gastos del periodo a los ingresos confirmados, mostrando el margen real.',
+          'Arriba ves lo cobrado, lo gastado en el periodo y la ganancia neta resultante.',
       },
       {
         tab: 'admin',
         adminTab: 'gastos',
         selector: '[data-tour-id="gastos-form"]',
-        title: 'Registra una compra de insumos en vivo',
+        title: 'Captura un gasto o compra',
         description:
-          'Captura concepto, unidad, cantidad y costo unitario; puedes elegir un insumo del catálogo o escribirlo directo.',
-        simLabel: 'Animar compra de 4 garrafas de jabón ($720)',
+          'Elige un insumo del catálogo o escríbelo, pon cantidad y costo unitario; el total se calcula solo.',
+        simLabel: 'Anotar compra de jabón ($720)',
         demoActions: [
           {
             type: 'type',
             selector: '#exp-concept',
             text: 'Jabón líquido',
-            caption: 'Escribiendo insumo: Jabón líquido...',
+            caption: 'Capturando concepto…',
           },
           {
             type: 'type',
             selector: '#exp-unit',
             text: 'garrafa',
-            caption: 'Unidad: garrafa',
+            caption: 'Anotando unidad…',
           },
           {
             type: 'type',
             selector: '#exp-qty',
             text: '4',
-            caption: 'Cantidad: 4 garrafas...',
+            caption: 'Cantidad: 4 garrafas…',
           },
           {
             type: 'type',
             selector: '#exp-cost',
             text: '180',
-            caption: 'Costo unitario $180.00 = $720.00 MXN total...',
+            caption: 'Costo unitario $180 ($720 total)…',
           },
           {
             type: 'pause',
             ms: 550,
-            caption: 'Guardando gasto y actualizando ganancia neta...',
+            caption: 'Guardando gasto…',
           },
           {
             type: 'click',
             selector: '[data-tour-id="gastos-submit-btn"]',
-            caption: 'Registrando gasto...',
+            caption: 'Gasto registrado en práctica.',
           },
         ],
       },
@@ -658,62 +658,62 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'admin',
         adminTab: 'gastos',
         selector: '[data-tour-id="gastos-categories"]',
-        title: 'Filtra por categoría y exporta a Excel',
+        title: 'Filtra y exporta a Excel',
         description:
-          'Toca cualquier barra (Insumos, Luz, Gas, Renta, Sueldos, Mantenimiento) para filtrar el historial y descarga el libro Excel de 4 hojas.',
+          'Toca una categoría para filtrar los movimientos o descarga el reporte en Excel.',
       },
     ],
   },
   {
     id: 'clientes-lealtad',
     scope: 'both',
-    title: '4. Alta de clientes, Lealtad 10+1 y Rifa',
-    subtitle: 'Mira cómo registrar una ficha paso a paso, ver su progreso hacia combo gratis y controlar boletos.',
-    badge: 'Fidelización',
-    durationLabel: '3 pasos · Animado',
+    title: 'Clientes, sellos 10+1 y rifa',
+    subtitle: 'Alta de ficha, combos gratis y boletos de fin de año.',
+    badge: 'Clientes',
+    durationLabel: '3 pasos',
     steps: [
       {
         tab: 'clientes',
         adminTab: 'clientes',
         selector: '[data-tour-id="clientes-new-btn"]',
-        title: 'Abre y llena el alta de cliente en vivo',
+        title: 'Crea una ficha de cliente',
         description:
-          'Presiona "Nuevo cliente", captura nombre y teléfono de 10 dígitos, autoriza avisos de WhatsApp y guarda su ficha.',
-        simLabel: 'Animar registro de "Valentina Ruiz (Demo)"',
+          'Presiona Nuevo cliente, anota nombre, celular y si autoriza avisos de WhatsApp.',
+        simLabel: 'Registrar clienta de prueba',
         demoActions: [
           {
             type: 'click',
             selector: '[data-tour-id="clientes-new-btn"]',
             onlyIfMissingSelector: '[data-tour-id="clientes-name-input"]',
-            caption: 'Abriendo cajón de registro de cliente...',
+            caption: 'Abriendo formulario…',
           },
           {
             type: 'type',
             selector: '[data-tour-id="clientes-name-input"]',
             text: 'Valentina Ruiz (Demo)',
-            caption: 'Escribiendo nombre completo...',
+            caption: 'Escribiendo nombre…',
           },
           {
             type: 'type',
             selector: '[data-tour-id="clientes-phone-input"]',
             text: '8684129901',
-            caption: 'Escribiendo teléfono WhatsApp...',
+            caption: 'Escribiendo celular…',
           },
           {
             type: 'check',
             selector: '[data-tour-id="clientes-consent-checkbox"]',
             checked: true,
-            caption: 'Autorizando avisos por WhatsApp...',
+            caption: 'Marcando WhatsApp…',
           },
           {
             type: 'pause',
             ms: 450,
-            caption: 'Guardando ficha de lealtad...',
+            caption: 'Guardando ficha…',
           },
           {
             type: 'click',
             selector: '[data-tour-id="clientes-save-btn"]',
-            caption: 'Guardando cliente...',
+            caption: 'Ficha guardada en práctica.',
           },
         ],
         simulate: (state, branchId) => {
@@ -735,60 +735,60 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
         tab: 'clientes',
         adminTab: 'clientes',
         selector: '.clientes-master-detail',
-        title: 'Consulta avance 10+1 e historial',
+        title: 'Consulta historial y sellos',
         description:
-          'A la izquierda filtras clientes por nombre o teléfono; a la derecha ves sus combos acumulados, combos gratis y órdenes previas.',
+          'Busca por nombre o teléfono a la izquierda; a la derecha ves cuántos combos lleva y sus órdenes.',
       },
       {
         tab: 'admin',
         adminTab: 'clientes',
         selector: '[data-tour="admin-panel"]',
-        title: 'Boletos digitales y Rifa Anual',
+        title: 'Boletos para la rifa anual',
         description:
-          'Al canjear un combo gratis y cerrar la orden, se genera un boleto digital único para el sorteo del 23 de diciembre.',
+          'Cada combo gratis canjeado y entregado suma un boleto para el sorteo del 23 de diciembre.',
       },
     ],
   },
   {
     id: 'saldos-pendientes',
     scope: 'pos',
-    title: '5. Saldos pendientes, sucursal y cobranza',
-    subtitle: 'Identifica qué falta por cobrar, de qué sucursal es cada folio, su hora y liquida o confirma transferencias.',
-    badge: 'Mostrador POS · Cobranza',
-    durationLabel: '4 pasos · ~90 seg',
+    title: 'Saldos por cobrar y folios',
+    subtitle: 'Ubica encargos sin liquidar y valida transferencias.',
+    badge: 'Cobranza',
+    durationLabel: '4 pasos',
     steps: [
       {
         tab: 'inicio',
         adminTab: 'resumen',
         selector: '[data-tour="overview-stats"]',
-        title: 'Detecta saldos por cobrar al instante',
+        title: 'Revisa el saldo pendiente',
         description:
-          'El indicador "Por cobrar" se resalta en ámbar cuando existen encargos pendientes de liquidar o transferencias sin verificar.',
+          'El cuadro Por cobrar se pinta en ámbar cuando hay encargos sin liquidar o transferencias sin confirmar.',
       },
       {
         tab: 'ordenes',
         adminTab: 'resumen',
         selector: '[data-tour="orders-panel"] .order-toolbar',
-        title: 'Filtra por "Por cobrar" y fecha',
+        title: 'Filtra órdenes pendientes',
         description:
-          'Elige el filtro "Por cobrar" y la fecha para localizar órdenes de días anteriores o del turno actual.',
+          'Usa el filtro Por cobrar y cambia la fecha si buscas notas de días anteriores.',
       },
       {
         tab: 'ordenes',
         adminTab: 'resumen',
         selector: '.order-list',
-        title: 'Lee sucursal, hora y estado de un vistazo',
+        title: 'Lee sucursal, hora y saldo',
         description:
-          'El prefijo indica sucursal (LOM- Lomas, TRE- Treviño), la insignia muestra su etapa y la etiqueta ámbar detalla el saldo restante.',
+          'El folio empieza con LOM o TRE según sucursal; la etiqueta ámbar marca lo que falta por pagar.',
       },
       {
         tab: 'ordenes',
         adminTab: 'finanzas',
         selector: '.order-list',
-        title: 'Liquida saldo o confirma transferencia',
+        title: 'Cobra o confirma el pago',
         description:
-          'Usa "Cobrar saldo" en encargos pendientes o confirma transferencias SPEI desde la tarjeta.',
-        simLabel: 'Simular cobro de un saldo pendiente',
+          'Toca Cobrar saldo al entregar el encargo o confirma una transferencia desde la misma tarjeta.',
+        simLabel: 'Simular cobro de saldo',
         simulate: (state, branchId) => {
           const unpaid = state.orders.find(
             (o) =>
@@ -822,37 +822,37 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
   {
     id: 'caja-corte',
     scope: 'both',
-    title: '6. Arqueo de efectivo, conciliación y cortes',
-    subtitle: 'Cuenta billetes y monedas, confirma pagos en lote, realiza el corte del día y exporta turnos a Excel.',
-    badge: 'Caja y Finanzas',
-    durationLabel: '3 pasos · ~90 seg',
+    title: 'Arqueo de caja y corte',
+    subtitle: 'Cuenta el efectivo, anota movimientos y cierra turno.',
+    badge: 'Caja',
+    durationLabel: '3 pasos',
     steps: [
       {
         tab: 'caja',
         adminTab: 'finanzas',
         selector: '[data-tour="caja-panel"]',
         adminSelector: '[data-tour-page="finanzas"]',
-        title: 'Contador de billetes y monedas',
+        title: 'Cuenta billetes y monedas',
         description:
-          'Ingresa piezas de $1,000 a $0.50 MXN para calcular el efectivo contado y comparar al centavo contra lo esperado.',
+          'Anota cuántas piezas hay de cada denominación para comparar el efectivo real contra lo esperado.',
       },
       {
         tab: 'caja',
         adminTab: 'finanzas',
         selector: '.transfer-inbox, [data-tour="caja-panel"]',
         adminSelector: '[data-tour-page="finanzas"]',
-        title: 'Conciliación bancaria y movimientos',
+        title: 'Movimientos y transferencias',
         description:
-          'Registra entradas/retiros con motivo obligatorio y confirma pagos con tarjeta o transferencias SPEI pendientes.',
+          'Registra entradas o retiros con motivo y valida los pagos con tarjeta o transferencia.',
       },
       {
         tab: 'caja',
         adminTab: 'finanzas',
         selector: '.night-closing-card, [data-tour="caja-panel"]',
         adminSelector: '[data-tour-page="finanzas"]',
-        title: 'Reportes de cierre y Excel (.xlsx)',
+        title: 'Cierre y descarga a Excel',
         description:
-          'Revisa el historial de turnos y cierres por sucursal y descarga el reporte completo en Excel.',
+          'Guarda el corte del día y descarga el reporte en Excel cuando termine el turno.',
       },
     ],
   },

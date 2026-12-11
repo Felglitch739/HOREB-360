@@ -98,8 +98,7 @@ export function runNightClosingForBranch(
   let targetShift = openShift;
 
   if (openShift) {
-    const metrics = getShiftMetrics(workingState, openShift.id);
-    const closed = closeShift(workingState, branchId, metrics.expectedCashCents, now);
+    const closed = closeShift(workingState, branchId, null, now);
     if (!closed.ok) return closed;
     workingState = closed.state;
     targetShift = closed.data;
@@ -114,8 +113,8 @@ export function runNightClosingForBranch(
     ? getShiftMetrics(workingState, targetShift.id)
     : {
         expectedCashCents: 0,
-        countedCashCents: 0,
-        differenceCents: 0,
+        countedCashCents: null,
+        differenceCents: null,
         confirmedCardCents: 0,
         confirmedTransferCents: 0,
         pendingBalanceCents: 0,
@@ -157,6 +156,8 @@ export function runNightClosingForBranch(
     `Turno: ${targetShift ? `#${targetShift.number}` : 'Sin turno'} (${wasAutoClosed ? (isNightAuto ? 'Cerrado automáticamente' : 'Cerrado al corte') : 'Ya estaba cerrado manualmente'})`,
     `------------------------------------`,
     `• Efectivo esperado turno: ${formatMxn(shiftMetrics.expectedCashCents)}`,
+    `• Efectivo contado: ${shiftMetrics.countedCashCents === null ? 'Sin arqueo' : formatMxn(shiftMetrics.countedCashCents)}`,
+    `• Diferencia de caja: ${shiftMetrics.differenceCents === null ? '—' : formatMxn(shiftMetrics.differenceCents)}`,
     `• Tarjeta confirmada turno: ${formatMxn(shiftMetrics.confirmedCardCents)}`,
     `• Transferencia confirmada turno: ${formatMxn(shiftMetrics.confirmedTransferCents)}`,
     `• Total confirmado turno: ${formatMxn(shiftMetrics.totalConfirmedCents)}`,
@@ -274,6 +275,9 @@ export function matchBankTransfersCsv(
   }
 
   const pending = getPendingTransfersForBranch(state, branchId);
+  const priorReferences = new Set(state.paymentLines
+    .filter((line) => line.method === 'transferencia' && line.status === 'confirmado' && line.reference)
+    .map((line) => line.reference!.trim().toUpperCase()));
   const preliminary: CsvMatchResult[] = [];
 
   for (let i = 1; i < lines.length; i++) {
@@ -287,31 +291,28 @@ export function matchBankTransfersCsv(
       return { ok: false, error: `Importe inválido en la fila ${i + 1} (${cols[idxImporte] ?? ''}).` };
     }
 
-    const searchHaystack = `${referencia} ${concepto}`.toUpperCase();
-    const sameAmount = pending.filter((item) => item.line.amountCents === amountCents);
-    const folioMatch = sameAmount.filter((item) => searchHaystack.includes(item.order.folio.toUpperCase()));
-
-    let candidates = folioMatch.length > 0 ? folioMatch : sameAmount;
+    const mentionedFolios = new Set((referencia + ' ' + concepto).toUpperCase().match(/[A-Z]+-\d+/g));
+    const byFolio = pending.filter((item) => mentionedFolios.has(item.order.folio.toUpperCase()));
+    const byAmount = pending.filter((item) => item.line.amountCents === amountCents);
+    const exact = byFolio.filter((item) => item.line.amountCents === amountCents);
+    const candidates = byFolio.length > 0 ? byFolio : byAmount;
+    const reference = referencia.trim().toUpperCase();
+    const alreadyUsed = priorReferences.has(reference);
+    const isExact = Boolean(reference) && !alreadyUsed && exact.length === 1 &&
+      byFolio.every((item) => item.order.folio === exact[0].order.folio);
     let status: CsvMatchResult['status'] = 'unmatched';
-    let reason = 'Sin transferencia pendiente por ese importe.';
-
-    if (candidates.length === 1) {
-      status = 'exact';
-      reason =
-        folioMatch.length === 1
-          ? 'Coincidencia exacta por folio e importe.'
-          : 'Coincidencia única por importe.';
-    } else if (candidates.length > 1) {
+    let reason = 'Sin transferencia pendiente identificable.';
+    if (alreadyUsed) {
       status = 'ambiguous';
-      reason = `Hay ${candidates.length} transferencias pendientes por ${formatMxn(amountCents)}. Confirmar manualmente.`;
-    } else {
-      // ¿El folio coincide pero con otro monto? Marcar como ambiguo para revisión manual
-      const folioWrongAmount = pending.filter((item) => searchHaystack.includes(item.order.folio.toUpperCase()));
-      if (folioWrongAmount.length > 0) {
-        candidates = folioWrongAmount;
-        status = 'ambiguous';
-        reason = 'El folio coincide pero el importe difiere. Revisar manualmente.';
-      }
+      reason = 'La referencia ya se usó en un pago confirmado. Revisa el movimiento.';
+    } else if (isExact) {
+      status = 'exact';
+      reason = 'Coincidencia por folio e importe con referencia bancaria.';
+    } else if (candidates.length > 0) {
+      status = 'ambiguous';
+      reason = byFolio.length > 0 && exact.length === 0
+        ? 'El folio coincide pero el importe difiere. Revisa el movimiento.'
+        : 'Falta una coincidencia inequívoca de folio, importe y referencia.';
     }
 
     preliminary.push({
@@ -321,28 +322,33 @@ export function matchBankTransfersCsv(
       concepto,
       amountCents,
       status,
-      matchedLineId: status === 'exact' ? candidates[0].line.id : undefined,
-      matchedFolio: status === 'exact' ? candidates[0].order.folio : undefined,
+      matchedLineId: status === 'exact' ? exact[0].line.id : undefined,
+      matchedFolio: status === 'exact' ? exact[0].order.folio : undefined,
       candidateFolios: candidates.map((c) => c.order.folio),
       reason,
     });
   }
 
-  // Si dos filas exactas del mismo CSV reclaman la misma línea de pago, ambas pasan a ambiguo!
   const claimCounts = new Map<string, number>();
+  const referenceCounts = new Map<string, number>();
   for (const row of preliminary) {
-    if (row.status === 'exact' && row.matchedLineId) {
+    const reference = row.referencia.toUpperCase();
+    referenceCounts.set(reference, (referenceCounts.get(reference) ?? 0) + 1);
+    if (row.matchedLineId) {
       claimCounts.set(row.matchedLineId, (claimCounts.get(row.matchedLineId) ?? 0) + 1);
     }
   }
 
   const finalRows = preliminary.map((row) => {
-    if (row.status === 'exact' && row.matchedLineId && (claimCounts.get(row.matchedLineId) ?? 0) > 1) {
+    if (row.status === 'exact' && row.matchedLineId &&
+        ((claimCounts.get(row.matchedLineId) ?? 0) > 1 ||
+         (referenceCounts.get(row.referencia.toUpperCase()) ?? 0) > 1)) {
       return {
         ...row,
         status: 'ambiguous' as const,
         matchedLineId: undefined,
-        reason: 'Movimiento duplicado para el mismo folio en el archivo. Confirmar manualmente.',
+        matchedFolio: undefined,
+        reason: 'El folio o la referencia se repiten en el archivo. Revisa el movimiento.',
       };
     }
     return row;
@@ -363,6 +369,10 @@ export function confirmTransferBatch(
   let working = state;
   let count = 0;
   for (const item of confirmations) {
+    const line = working.paymentLines.find((payment) => payment.id === item.lineId);
+    if (line?.method !== 'transferencia') {
+      return { ok: false, error: 'La conciliación por lote requiere líneas de transferencia.' };
+    }
     const res = confirmPaymentLine(working, item.lineId, now, {
       reference: item.reference,
       actorLabel,

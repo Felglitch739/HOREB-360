@@ -25,6 +25,7 @@ import {
 import type { BranchRole } from '../domain/sharedState';
 import type { BranchExpense, BranchId, DemoState, ExpenseCategory, SupplyItem } from '../domain/types';
 import { CustomSelect } from './CustomSelect';
+import { useModalFocus } from './useModalFocus';
 
 type PeriodPreset = 'semana' | 'mes' | 'fecha' | 'rango' | 'todo';
 
@@ -34,7 +35,7 @@ interface GastosGananciaViewProps {
   activeBranchId: BranchId;
   scopeBranch: BranchId | 'all';
   role: BranchRole;
-  localFallbackActive?: boolean;
+  legacyOfflineEdits?: string;
   onUpsertSupply: (
     branchId: BranchId,
     supply: { id?: string; name: string; unitLabel: string; unitCostCents: number; notes?: string },
@@ -73,6 +74,10 @@ const localDateFmt = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
+
+const monthLabel = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dayLabel = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const asDate = (key: string) => new Date(key + 'T12:00:00Z');
 
 function getTodayDateKey(): string {
   return localDateFmt.format(new Date());
@@ -118,7 +123,7 @@ export function GastosGananciaView({
   activeBranchId,
   scopeBranch,
   role,
-  localFallbackActive,
+  legacyOfflineEdits,
   onUpsertSupply,
   onDeleteSupply,
   onUpsertExpense,
@@ -153,6 +158,7 @@ export function GastosGananciaView({
 
   // Supply catalog drawer/modal state
   const [supplyModalOpen, setSupplyModalOpen] = useState(false);
+  const supplyModal = useModalFocus(supplyModalOpen, () => setSupplyModalOpen(false));
   const [editingSupplyId, setEditingSupplyId] = useState<string | undefined>(undefined);
   const [supBranch, setSupBranch] = useState<BranchId>(activeBranchId);
   const [supName, setSupName] = useState('');
@@ -168,15 +174,15 @@ export function GastosGananciaView({
   const periodRange = useMemo(() => {
     if (period === 'semana') {
       const from = getMondayOfCurrentWeek(todayKey);
-      return { fromDate: from, toDate: todayKey, label: `Semana (${from} al ${todayKey})` };
+      return { fromDate: from, toDate: todayKey, label: dayLabel.formatRange(asDate(from), asDate(todayKey)) };
     }
     if (period === 'mes') {
       const { from, to } = getMonthBounds(todayKey);
-      return { fromDate: from, toDate: to, label: `Mes ${from.slice(0, 7)}` };
+      return { fromDate: from, toDate: to, label: monthLabel.format(asDate(from)) };
     }
     if (period === 'fecha') {
       const d = specificDate || todayKey;
-      return { fromDate: d, toDate: d, label: `Fecha ${d}` };
+      return { fromDate: d, toDate: d, label: dayLabel.format(asDate(d)) };
     }
     if (period === 'rango') {
       const from = customFrom || undefined;
@@ -357,7 +363,7 @@ export function GastosGananciaView({
   }
 
   async function handleDeleteExpense(exp: BranchExpense) {
-    if (!canEdit) return;
+    if (!canEdit || !window.confirm('¿Eliminar el gasto «' + exp.concept + '»?')) return;
     setExpBusy(true);
     const res = await onDeleteExpense(exp.branchId, exp.id);
     setExpBusy(false);
@@ -366,6 +372,22 @@ export function GastosGananciaView({
     } else {
       if (editingExpenseId === exp.id) resetExpenseForm();
       setExpFeedback({ type: 'ok', text: `Gasto "${exp.concept}" eliminado.` });
+    }
+  }
+
+  async function handleDeleteSupply(item: SupplyItem) {
+    if (!canEdit || !window.confirm('¿Eliminar el insumo «' + item.name + '» del catálogo?')) return;
+    setSupBusy(true);
+    try {
+      const result = await onDeleteSupply(item.branchId, item.id);
+      if (!result.ok) {
+        setSupFeedback({ type: 'error', text: result.error ?? 'No se pudo eliminar el insumo.' });
+        return;
+      }
+      if (editingSupplyId === item.id) resetSupplyForm();
+      setSupFeedback({ type: 'ok', text: 'Insumo eliminado del catálogo.' });
+    } finally {
+      setSupBusy(false);
     }
   }
 
@@ -452,12 +474,7 @@ export function GastosGananciaView({
       {/* Barra superior de periodo, catálogo y exportación */}
       <section className="card">
         <div className="section-head" style={{ marginBottom: 12 }}>
-          <div>
-            <h2>Rentabilidad · Gastos y Ganancia</h2>
-            <p>
-              Compara tus ingresos confirmados contra tus compras de insumos y gastos operativos por periodo y sucursal.
-            </p>
-          </div>
+          <h2>Periodo</h2>
           <div className="expense-toolbar-actions">
             <button
               type="button"
@@ -468,7 +485,7 @@ export function GastosGananciaView({
               }}
             >
               <Package size={15} />
-              Catálogo de insumos ({visibleCatalogSupplies.length})
+              Catálogo de insumos
             </button>
             <button
               type="button"
@@ -556,11 +573,16 @@ export function GastosGananciaView({
           </span>
         </div>
 
-        {localFallbackActive && (
-          <div className="alert alert-warning" role="status" style={{ marginTop: 10 }}>
-            <span>
-              Guardado en modo local en este navegador mientras se sincroniza la Edge Function de gastos en Supabase.
-            </span>
+        {legacyOfflineEdits && (
+          <div className="alert alert-warning" role="status">
+            <span>Este navegador conserva cambios locales de una versión anterior. Descárgalos para revisar cuáles faltan en el registro compartido.</span>
+            <a
+              className="btn btn-secondary btn-sm"
+              href={'data:application/json;charset=utf-8,' + encodeURIComponent(legacyOfflineEdits)}
+              download="horeb-cambios-locales.json"
+            >
+              Descargar cambios locales
+            </a>
           </div>
         )}
       </section>
@@ -568,21 +590,21 @@ export function GastosGananciaView({
       {/* 4 KPIs ejecutivos */}
       <div className="admin-kpi-grid" data-tour-id="gastos-kpis">
         <div className="admin-kpi-card">
-          <span className="admin-eyebrow">Ingresos confirmados</span>
+          <span className="admin-eyebrow">Cobrado</span>
           <strong className="admin-kpi-number">{formatMxnCurrency(pnl.revenueCents)}</strong>
-          <span className="admin-kpi-meta">{pnl.confirmedLinesCount} cobro(s) confirmado(s)</span>
+          <span className="admin-kpi-meta">{pnl.confirmedLinesCount} {pnl.confirmedLinesCount === 1 ? 'cobro' : 'cobros'}</span>
         </div>
 
         <div className="admin-kpi-card">
-          <span className="admin-eyebrow">Total de gastos</span>
+          <span className="admin-eyebrow">Gastos</span>
           <strong className="admin-kpi-number" style={{ color: 'var(--warning)' }}>
             {formatMxnCurrency(pnl.expensesCents)}
           </strong>
-          <span className="admin-kpi-meta">{pnl.expenseCount} gasto(s) registrado(s)</span>
+          <span className="admin-kpi-meta">{pnl.expenseCount} {pnl.expenseCount === 1 ? 'movimiento' : 'movimientos'}</span>
         </div>
 
         <div className={`admin-kpi-card ${pnl.netProfitCents >= 0 ? 'accent' : ''}`}>
-          <span className="admin-eyebrow">Ganancia neta</span>
+          <span className="admin-eyebrow">Cobrado menos gastos</span>
           <strong
             className={`admin-kpi-number ${
               pnl.netProfitCents >= 0 ? 'net-profit-positive' : 'net-profit-negative'
@@ -599,7 +621,7 @@ export function GastosGananciaView({
                 ) : (
                   <TrendingDown size={13} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />
                 )}
-                Margen neto: {pnl.marginPct}%
+                Margen registrado {pnl.marginPct}%
               </>
             ) : (
               'Ingresos − Gastos'
@@ -621,11 +643,8 @@ export function GastosGananciaView({
             <div>
               <h2>
                 <Wallet size={17} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-                {editingExpenseId ? 'Editar gasto registrado' : 'Registrar gasto o compra de insumo'}
+                {editingExpenseId ? 'Editar gasto' : 'Registrar gasto'}
               </h2>
-              <p>
-                Elige un insumo del catálogo o captura cualquier gasto operativo; el total se calcula al instante.
-              </p>
             </div>
             {editingExpenseId && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={resetExpenseForm}>
@@ -636,7 +655,7 @@ export function GastosGananciaView({
 
           {!canEdit ? (
             <div className="alert alert-warning">
-              Solo las cuentas con perfil de Administrador / Supervisión pueden registrar o editar gastos.
+              Supervisión puede registrar o editar gastos.
             </div>
           ) : (
             <form className="expense-form-grid" onSubmit={handleSaveExpense}>
@@ -837,7 +856,6 @@ export function GastosGananciaView({
             <div className="section-head" style={{ marginBottom: 12 }}>
               <div>
                 <h2>Gastos por categoría</h2>
-                <p>Toca una categoría para filtrar el historial</p>
               </div>
               {categoryFilter !== 'all' && (
                 <button
@@ -921,7 +939,6 @@ export function GastosGananciaView({
         <div className="section-head" style={{ marginBottom: 12 }}>
           <div>
             <h2>Historial de gastos ({periodExpenses.length})</h2>
-            <p>Movimientos registrados dentro del periodo y sucursal seleccionados</p>
           </div>
         </div>
 
@@ -1026,6 +1043,7 @@ export function GastosGananciaView({
       {supplyModalOpen && (
         <div
           className="orders-drawer-backdrop"
+          ref={supplyModal}
           onClick={(e) => {
             if (e.target === e.currentTarget) setSupplyModalOpen(false);
           }}
@@ -1191,7 +1209,7 @@ export function GastosGananciaView({
                             className="btn btn-secondary btn-sm"
                             aria-label={`Eliminar insumo ${sup.name}`}
                             disabled={supBusy}
-                            onClick={() => void onDeleteSupply(sup.branchId, sup.id)}
+                            onClick={() => void handleDeleteSupply(sup)}
                           >
                             <Trash2 size={13} />
                           </button>

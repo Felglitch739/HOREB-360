@@ -1,4 +1,5 @@
-const CACHE_NAME = 'horeb-360-shell-v1';
+const CACHE_PREFIX = 'horeb-360-shell-';
+const CACHE_NAME = CACHE_PREFIX + 'v2';
 const PRECACHE_URLS = ['/', '/index.html', '/manifest.webmanifest', '/lavanderia-hero.webp'];
 
 self.addEventListener('install', (event) => {
@@ -16,7 +17,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+        Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))),
       )
       .then(() => self.clients.claim()),
   );
@@ -28,7 +29,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   // Solo cachear recursos propios de la aplicación; nunca interceptar APIs ni Supabase.
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/functions/')) {
+  if (url.origin !== self.location.origin) return;
+  if (request.mode !== 'navigate' && !PRECACHE_URLS.includes(url.pathname) && !url.pathname.startsWith('/assets/')) {
     return;
   }
 

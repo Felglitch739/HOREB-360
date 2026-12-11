@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Activity, CheckCircle2, Clock, Edit3, Plus, Trash2, Unlock, WashingMachine, Wrench, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, CheckCircle2, ChevronRight, Edit3, Plus, Trash2, Unlock, WashingMachine, Wrench, X } from 'lucide-react';
 import { getBranchDisplayName, getBranchMachines } from '../domain/rules';
 import { buildMockThinqPreviewFeed, formatThinqStateLabel } from '../domain/telemetry';
 import type { BranchRole } from '../domain/sharedState';
 import type { BranchId, DemoState, Machine, MachineKind, MachineStatus } from '../domain/types';
 import { CustomSelect } from './CustomSelect';
+
+import './EquiposView.css';
 
 const TYPICAL_CYCLE_MINUTES = 45;
 
@@ -37,11 +39,31 @@ interface EquiposViewProps {
   ) => Promise<{ ok: boolean; error?: string }>;
 }
 
-const STATUS_META: Record<MachineStatus, { label: string; badgeClass: string }> = {
-  disponible: { label: 'Disponible', badgeClass: 'badge-success' },
-  en_uso: { label: 'En uso', badgeClass: 'badge-info' },
-  fuera_de_servicio: { label: 'Fuera de servicio', badgeClass: 'badge-danger' },
+const STATUS_LABEL: Record<MachineStatus, string> = {
+  disponible: 'Disponible',
+  en_uso: 'En uso',
+  fuera_de_servicio: 'Fuera de servicio',
 };
+
+function cycleEstimate(machine: Machine, now: number) {
+  const start = Date.parse(machine.updatedAt);
+  if (machine.status !== 'en_uso' || !Number.isFinite(start)) return null;
+  const elapsed = Math.max(0, Math.floor((now - start) / 60000));
+  const remaining = TYPICAL_CYCLE_MINUTES - elapsed;
+  return {
+    elapsed,
+    percent: Math.min(100, Math.round(elapsed * 100 / TYPICAL_CYCLE_MINUTES)),
+    label: remaining > 0 ? '~' + remaining + ' min rest.' : 'Tiempo estimado cumplido',
+  };
+}
+
+function specifications(machine: Machine) {
+  return [machine.model, machine.capacityKg && machine.capacityKg + ' kg'].filter(Boolean).join(' · ');
+}
+
+function MachineState({ status }: { status: MachineStatus }) {
+  return <span className="equipment-state" data-status={status}>{STATUS_LABEL[status]}</span>;
+}
 
 export function EquiposView({
   state,
@@ -65,7 +87,14 @@ export function EquiposView({
   const [model, setModel] = useState('');
   const [serialNumber, setSerialNumber] = useState('');
   const [capacityInput, setCapacityInput] = useState('');
-  const [reasonDrafts, setReasonDrafts] = useState<Record<string, string>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<'offline' | 'delete' | null>(null);
+  const [reason, setReason] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const filters = useRef<HTMLDivElement>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const selected = machines.find((machine) => machine.id === selectedId);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -79,14 +108,38 @@ export function EquiposView({
     statusFilter === 'todos' ? machines : machines.filter((m) => m.status === statusFilter);
   const washers = filteredMachines.filter((m) => m.kind === 'lavadora');
   const dryers = filteredMachines.filter((m) => m.kind === 'secadora');
-  const totalWashers = machines.filter((m) => m.kind === 'lavadora').length;
-  const totalDryers = machines.filter((m) => m.kind === 'secadora').length;
+  const estimate = selected && cycleEstimate(selected, nowMs);
+  const options = [
+    { id: 'todos', label: 'Todas', count: machines.length },
+    { id: 'disponible', label: 'Disponibles', count: machines.filter((m) => m.status === 'disponible').length },
+    { id: 'en_uso', label: 'En uso', count: machines.filter((m) => m.status === 'en_uso').length },
+    { id: 'fuera_de_servicio', label: 'Fuera de servicio', count: machines.filter((m) => m.status === 'fuera_de_servicio').length },
+  ] as const;
 
-  const countAvailable = machines.filter((m) => m.status === 'disponible').length;
-  const countInUse = machines.filter((m) => m.status === 'en_uso').length;
-  const countOffline = machines.filter((m) => m.status === 'fuera_de_servicio').length;
+  useLayoutEffect(() => {
+    const modal = dialog.current;
+    if (!modal) return;
+    if (selectedId && selected) {
+      if (!modal.open) modal.showModal();
+    } else if (modal.open) {
+      modal.close();
+      if (trigger.current?.isConnected) trigger.current.focus();
+      else filters.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+      setSelectedId(null);
+    }
+  }, [selectedId, selected]);
+
+  useLayoutEffect(() => {
+    if (showAddForm) codeInput.current?.focus();
+  }, [showAddForm, editingId]);
+
+  function closeDetail() {
+    setSelectedId(null);
+    setFeedback(null);
+  }
 
   function startEdit(machine: Machine) {
+    closeDetail();
     setEditingId(machine.id);
     setCode(machine.code);
     setName(machine.name);
@@ -139,229 +192,98 @@ export function EquiposView({
     }
   }
 
-  async function handleStatusChange(
-    machine: Machine,
-    status: Extract<MachineStatus, 'disponible' | 'fuera_de_servicio'>,
-  ) {
-    if (busy) return;
+  async function applyAction(machine: Machine, action: 'delete' | 'disponible' | 'fuera_de_servicio') {
+    if (busy || (action === 'delete' && (!isSupervisor || machine.status === 'en_uso'))) return;
     setBusy(true);
     setFeedback(null);
     try {
-      const res = await onSetMachineStatus(branchId, machine.id, status, reasonDrafts[machine.id]);
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: res.error ?? 'No se pudo cambiar el estado del equipo.' });
+      const result = action === 'delete'
+        ? await onDeleteMachine(branchId, machine.id)
+        : await onSetMachineStatus(branchId, machine.id, action, action === 'fuera_de_servicio' ? reason.trim() || undefined : undefined);
+      if (!result.ok) {
+        setFeedback({ type: 'error', text: result.error ?? 'No se pudo actualizar el equipo.' });
         return;
       }
-      setReasonDrafts((prev) => ({ ...prev, [machine.id]: '' }));
+      setSelectedId(null);
+      const message = action === 'delete' ? 'eliminado' : STATUS_LABEL[action].toLowerCase();
+      setFeedback({ type: 'success', text: machine.code + ' · ' + message });
+    } catch {
+      setFeedback({ type: 'error', text: 'No se pudo actualizar el equipo. Intenta de nuevo.' });
     } finally {
       setBusy(false);
     }
   }
 
-  function renderMachineGrid(list: Machine[], emptyLabel: string) {
-    if (list.length === 0) {
-      return <p className="muted">{emptyLabel}</p>;
-    }
+  function renderMachineGrid(list: Machine[], title: string) {
+    if (!list.length) return null;
     return (
-      <div className="machine-grid">
-        {list.map((machine) => {
-          const meta = STATUS_META[machine.status];
-          return (
-            <article key={machine.id} className={`machine-card status-${machine.status}`}>
-              <div className="machine-card-head">
-                <div>
-                  <strong className="machine-code">{machine.code}</strong>
-                  <span className="machine-name">{machine.name}</span>
-                </div>
-                <span className={`badge ${meta.badgeClass}`}>{meta.label}</span>
-              </div>
-
-              <div className="machine-card-meta">
-                {machine.status === 'en_uso' && machine.currentOrderFolio ? (
-                  <span>Orden asignada: <strong>{machine.currentOrderFolio}</strong></span>
-                ) : (
-                  <span className="muted">Sin orden asignada</span>
-                )}
-                {(machine.model || machine.capacityKg || machine.serialNumber) && (
-                  <span className="muted">
-                    {[
-                      machine.model,
-                      machine.capacityKg ? `${machine.capacityKg} kg` : null,
-                      machine.serialNumber ? `Serie ${machine.serialNumber}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+      <section className="equipment-group" aria-label={title}>
+        <h2>{title} <span>{list.length}</span></h2>
+        <div className="machine-grid equipment-grid">
+          {list.map((machine) => {
+            const cycle = cycleEstimate(machine, nowMs);
+            const summary = machine.status === 'en_uso'
+              ? machine.currentOrderFolio || 'Sin folio asignado'
+              : machine.status === 'fuera_de_servicio'
+                ? machine.outOfServiceReason || 'Sin motivo registrado'
+                : specifications(machine) || machine.name;
+            return (
+              <button
+                key={machine.id}
+                type="button"
+                className="equipment-tile"
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  trigger.current = event.currentTarget;
+                  setFeedback(null);
+                  setConfirmation(null);
+                  setReason('');
+                  setSelectedId(machine.id);
+                }}
+              >
+                <span className="equipment-row">
+                  <strong>{machine.code}</strong>
+                  <MachineState status={machine.status} />
+                </span>
+                <span className="equipment-row equipment-summary">
+                  <span>{summary}</span>
+                  {cycle ? <span>{cycle.label}</span> : <ChevronRight size={18} aria-hidden="true" />}
+                </span>
+                {cycle && (
+                  <span className="equipment-meter" aria-hidden="true">
+                    <span style={{ width: cycle.percent + '%' }} />
                   </span>
                 )}
-                {machine.status === 'en_uso' && (() => {
-                  const elapsedMin = Math.max(0, Math.floor((nowMs - new Date(machine.updatedAt).getTime()) / 60000));
-                  const remainingMin = Math.max(0, TYPICAL_CYCLE_MINUTES - elapsedMin);
-                  const pct = Math.min(100, Math.round((elapsedMin / TYPICAL_CYCLE_MINUTES) * 100));
-                  return (
-                    <div className="machine-timer">
-                      <div className="machine-timer-label">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Clock size={12} aria-hidden="true" />
-                          {elapsedMin} min transcurridos
-                        </span>
-                        <strong>{remainingMin > 0 ? `~${remainingMin} min rest.` : 'Ciclo por concluir'}</strong>
-                      </div>
-                      <div className="machine-timer-track">
-                        <div className="machine-timer-fill" style={{ width: `${Math.max(8, pct)}%` }} />
-                      </div>
-                    </div>
-                  );
-                })()}
-                {machine.status === 'fuera_de_servicio' && machine.outOfServiceReason && (
-                  <span>Motivo: {machine.outOfServiceReason}</span>
-                )}
-                <span className="muted">Ciclos registrados: {machine.cycles}</span>
-              </div>
-
-              <div className="machine-card-actions">
-                {machine.status === 'disponible' && (
-                  <div className="machine-offline-row">
-                    <input
-                      className="input input-sm"
-                      placeholder="Motivo (opcional)"
-                      aria-label={`Motivo fuera de servicio para ${machine.code}`}
-                      value={reasonDrafts[machine.id] ?? ''}
-                      onChange={(e) => setReasonDrafts((prev) => ({ ...prev, [machine.id]: e.target.value }))}
-                      maxLength={100}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-warning btn-sm"
-                      disabled={busy}
-                      onClick={() => void handleStatusChange(machine, 'fuera_de_servicio')}
-                    >
-                      <Wrench size={14} />
-                      Fuera de servicio
-                    </button>
-                  </div>
-                )}
-
-                {machine.status === 'fuera_de_servicio' && (
-                  <button
-                    type="button"
-                    className="btn btn-success btn-sm"
-                    disabled={busy}
-                    onClick={() => void handleStatusChange(machine, 'disponible')}
-                  >
-                    <CheckCircle2 size={14} />
-                    Marcar disponible
-                  </button>
-                )}
-
-                {machine.status === 'en_uso' && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    disabled={busy}
-                    onClick={() => void handleStatusChange(machine, 'disponible')}
-                  >
-                    <Unlock size={14} />
-                    Liberar equipo
-                  </button>
-                )}
-
-                {isSupervisor && (
-                  <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      aria-label={`Editar ${machine.code}`}
-                      onClick={() => startEdit(machine)}
-                    >
-                      <Edit3 size={14} />
-                    </button>
-                    {machine.status !== 'en_uso' && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        aria-label={`Eliminar ${machine.code}`}
-                        disabled={busy}
-                        onClick={async () => {
-                          setBusy(true);
-                          const res = await onDeleteMachine(branchId, machine.id);
-                          setBusy(false);
-                          if (!res.ok && res.error) setFeedback({ type: 'error', text: res.error });
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
     );
   }
 
   return (
-    <div style={{ display: 'grid', gap: 15 }}>
-      <div className="kpi-strip" role="group" aria-label="Filtrar equipos por estado">
-        <button
-          type="button"
-          className={`kpi-cell interactive${statusFilter === 'disponible' ? ' active-filter' : ''}`}
-          aria-pressed={statusFilter === 'disponible'}
-          onClick={() => setStatusFilter((prev) => (prev === 'disponible' ? 'todos' : 'disponible'))}
-        >
-          <span className="kpi-label">Disponibles</span>
-          <strong className="kpi-value" style={{ color: 'var(--success)' }}>{countAvailable}</strong>
-          <span className="kpi-note">Listos para asignar</span>
-        </button>
-        <button
-          type="button"
-          className={`kpi-cell interactive${statusFilter === 'en_uso' ? ' active-filter' : ''}`}
-          aria-pressed={statusFilter === 'en_uso'}
-          onClick={() => setStatusFilter((prev) => (prev === 'en_uso' ? 'todos' : 'en_uso'))}
-        >
-          <span className="kpi-label">En uso</span>
-          <strong className="kpi-value" style={{ color: 'var(--primary)' }}>{countInUse}</strong>
-          <span className="kpi-note">Ocupados por un folio</span>
-        </button>
-        <button
-          type="button"
-          className={`kpi-cell interactive${statusFilter === 'fuera_de_servicio' ? ' active-filter' : ''}`}
-          aria-pressed={statusFilter === 'fuera_de_servicio'}
-          onClick={() => setStatusFilter((prev) => (prev === 'fuera_de_servicio' ? 'todos' : 'fuera_de_servicio'))}
-        >
-          <span className="kpi-label">Fuera de servicio</span>
-          <strong className="kpi-value" style={{ color: countOffline > 0 ? 'var(--danger)' : 'inherit' }}>{countOffline}</strong>
-          <span className="kpi-note">Bloqueados en mostrador</span>
-        </button>
-        <button
-          type="button"
-          className={`kpi-cell interactive${statusFilter === 'todos' ? ' active-filter' : ''}`}
-          aria-pressed={statusFilter === 'todos'}
-          onClick={() => setStatusFilter('todos')}
-        >
-          <span className="kpi-label">Total padrón · {branchName}</span>
-          <strong className="kpi-value">{machines.length}</strong>
-          <span className="kpi-note">{totalWashers} lav. · {totalDryers} sec.</span>
-        </button>
-      </div>
-
+    <div className="equipment-view">
       <div className="equipos-toolbar">
-        <span className="muted" style={{ fontSize: '0.86rem' }}>
-          {statusFilter === 'todos'
-            ? `Mostrando todos los equipos (${filteredMachines.length})`
-            : `Filtro activo: ${STATUS_META[statusFilter].label} (${filteredMachines.length})`}
-        </span>
-        <div className="card-title-actions">
-          {statusFilter !== 'todos' && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStatusFilter('todos')}>
-              Ver todos
+        <div ref={filters} className="equipment-filters" data-tour-id="floor-summary" role="group" aria-label="Filtrar equipos por estado">
+          {options.map(({ id, label, count }) => (
+            <button
+              key={id}
+              type="button"
+              data-tour-id={'floor-filter-' + id}
+              aria-pressed={statusFilter === id}
+              onClick={() => setStatusFilter(id)}
+            >
+              {label} · {count}
             </button>
-          )}
-          {isSupervisor && (
+          ))}
+        </div>
+        {isSupervisor && (
+          <div className="card-title-actions">
             <button
               type="button"
               className={`btn ${showAddForm ? 'btn-secondary' : 'btn-primary'} btn-sm`}
+              data-tour-id="floor-add-machine-btn"
               aria-expanded={showAddForm}
               onClick={() => {
                 if (showAddForm) resetForm();
@@ -371,11 +293,11 @@ export function EquiposView({
               {showAddForm ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
               {showAddForm ? 'Cerrar formulario' : 'Agregar equipo'}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      {feedback && (
+      {!selected && feedback && (
         <div
           className={`alert alert-${feedback.type}`}
           role={feedback.type === 'error' ? 'alert' : 'status'}
@@ -389,11 +311,11 @@ export function EquiposView({
           <h2 className="card-title">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <WashingMachine size={18} aria-hidden="true" />
-              Inventario pendiente de confirmar · {branchName}
+              Inventario de equipos
             </span>
           </h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Aún no hay lavadoras ni secadoras registradas en {branchName}. Captura el padrón real confirmado por administración para comenzar a asignar equipos a cada folio.
+            Aún no hay equipos en {branchName}. Supervisión puede agregarlos.
           </p>
           {import.meta.env.DEV && isSupervisor && (
             <button
@@ -423,6 +345,7 @@ export function EquiposView({
               Código *
               <input
                 className="input"
+                ref={codeInput}
                 placeholder="Ej. L1, S1"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -494,33 +417,114 @@ export function EquiposView({
         </form>
       )}
 
-      <section className="card">
-        <h2 className="card-title">
-          <span>Lavadoras · {branchName}</span>
-          <span className="badge badge-info">{washers.length}</span>
-        </h2>
-        {renderMachineGrid(washers, 'Sin lavadoras registradas en esta sucursal.')}
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">
-          <span>Secadoras · {branchName}</span>
-          <span className="badge badge-info">{dryers.length}</span>
-        </h2>
-        {renderMachineGrid(dryers, 'Sin secadoras registradas en esta sucursal.')}
-      </section>
-
-      <section className="card">
-        <h2 className="card-title">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Activity size={18} aria-hidden="true" />
-            Telemetría LG ThinQ Connect
-          </span>
-          <span className="badge badge-warning">MockUp / Demo · Etapa futura</span>
-        </h2>
-        <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
-          Vista previa preparada con el esquema oficial de eventos y estados de <strong>LG Smart Solution / ThinQ Connect API</strong> (perfil <code>Washer</code> y <code>Dryer</code>, autenticación por Personal Access Token). Actualmente muestra datos <strong>MockUp / Demo</strong> sin conexión real con máquinas hasta validar modelos compatibles con Carlos.
+      {machines.length > 0 && (
+        <p className="equipment-hint">
+          {branchName} · {filteredMachines.length
+            ? filteredMachines.length + (filteredMachines.length === 1 ? ' equipo' : ' equipos')
+            : 'No hay equipos con este estado.'}
         </p>
+      )}
+      {renderMachineGrid(washers, 'Lavadoras')}
+      {renderMachineGrid(dryers, 'Secadoras')}
+
+      <dialog
+        className="equipment-dialog"
+        ref={dialog}
+        aria-labelledby="equipment-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!busy) closeDetail();
+        }}
+      >
+        {selected && (
+          <>
+            <div className="equipment-row">
+              <h2 id="equipment-title">{selected.kind === 'lavadora' ? 'Lavadora' : 'Secadora'} {selected.code}</h2>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={closeDetail}>
+                Cerrar
+              </button>
+            </div>
+            <ul>
+              <li><MachineState status={selected.status} /></li>
+              <li>{selected.currentOrderFolio ? 'Orden asignada: ' + selected.currentOrderFolio : 'Sin orden asignada'}</li>
+              <li>{[selected.name, specifications(selected)].filter(Boolean).join(' · ')}</li>
+              {selected.serialNumber && <li>Serie: {selected.serialNumber}</li>}
+              {estimate && (
+                <li>
+                  {estimate.elapsed} min transcurridos · {estimate.label}
+                  <small>Estimación basada en un ciclo de {TYPICAL_CYCLE_MINUTES} min.</small>
+                </li>
+              )}
+              {selected.status === 'fuera_de_servicio' && (
+                <li>Motivo: {selected.outOfServiceReason || 'Sin registrar'}</li>
+              )}
+              <li>Ciclos registrados: {selected.cycles}</li>
+            </ul>
+            {feedback && <p role="alert" className="alert alert-error">{feedback.text}</p>}
+            {confirmation === 'offline' && selected.status === 'disponible' ? (
+              <form onSubmit={(event) => {
+                event.preventDefault();
+                void applyAction(selected, 'fuera_de_servicio');
+              }}>
+                <label>
+                  Motivo (opcional)
+                  <input
+                    autoFocus
+                    className="input"
+                    placeholder="Ej. Revisión de válvula"
+                    value={reason}
+                    disabled={busy}
+                    onChange={(event) => setReason(event.target.value)}
+                    maxLength={100}
+                  />
+                </label>
+                <div className="equipment-actions">
+                  <button type="submit" className="btn btn-primary" disabled={busy}>Confirmar fuera de servicio</button>
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmation(null)}>Cancelar</button>
+                </div>
+              </form>
+            ) : confirmation === 'delete' && isSupervisor && selected.status !== 'en_uso' ? (
+              <>
+                <p>¿Eliminar {selected.code} del padrón de {branchName}?</p>
+                <div className="equipment-actions">
+                  <button type="button" className="btn btn-secondary" autoFocus disabled={busy} onClick={() => setConfirmation(null)}>Cancelar</button>
+                  <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void applyAction(selected, 'delete')}>Confirmar eliminación</button>
+                </div>
+              </>
+            ) : (
+              <div className="equipment-actions">
+                {selected.status === 'disponible' ? (
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmation('offline')}>
+                    <Wrench size={16} aria-hidden="true" /> Poner fuera de servicio
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void applyAction(selected, 'disponible')}>
+                    {selected.status === 'en_uso'
+                      ? <><Unlock size={16} aria-hidden="true" /> Liberar equipo</>
+                      : <><CheckCircle2 size={16} aria-hidden="true" /> Marcar disponible</>}
+                  </button>
+                )}
+                {isSupervisor && (
+                  <>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => startEdit(selected)}>
+                      <Edit3 size={16} aria-hidden="true" /> Editar
+                    </button>
+                    {selected.status !== 'en_uso' && (
+                      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmation('delete')}>
+                        <Trash2 size={16} aria-hidden="true" /> Eliminar
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </dialog>
+
+      <details className="card workspace-disclosure">
+        <summary><Activity size={17} aria-hidden="true" /> LG ThinQ de prueba</summary>
+        <p className="muted">Datos simulados. Los equipos siguen en control manual.</p>
         <div className="machine-grid">
           {buildMockThinqPreviewFeed(
             machines,
@@ -532,7 +536,6 @@ export function EquiposView({
                   <strong className="machine-code">{snap.code}</strong>
                   <span className="machine-name">{snap.name} · {snap.deviceProfile}</span>
                 </div>
-                <span className="badge badge-warning">MockUp / Demo</span>
               </div>
               <div className="machine-card-meta">
                 <span>
@@ -548,7 +551,7 @@ export function EquiposView({
             </article>
           ))}
         </div>
-      </section>
+      </details>
     </div>
   );
 }

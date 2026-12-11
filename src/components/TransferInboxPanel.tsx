@@ -6,7 +6,6 @@ import {
   matchBankTransfersCsv,
   type CsvMatchResult,
 } from '../domain/reconciliation';
-import { getBranchInfo } from '../domain/rules';
 import type { BranchId, DemoState } from '../domain/types';
 import { usePendingAction } from './usePendingAction';
 
@@ -26,7 +25,6 @@ export function TransferInboxPanel({
   onConfirmPaymentLine,
   onConfirmTransferBatch,
 }: TransferInboxPanelProps) {
-  const branch = getBranchInfo(branchId);
   const pendingTransfers = getPendingTransfersForBranch(state, branchId);
   const [refDrafts, setRefDrafts] = useState<Record<string, string>>({});
   const [csvMatches, setCsvMatches] = useState<CsvMatchResult[] | null>(null);
@@ -50,6 +48,11 @@ export function TransferInboxPanel({
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setCsvMatches(null);
+      setFeedback({ type: 'error', text: 'El archivo supera 2 MB. Exporta un periodo más corto e inténtalo de nuevo.' });
+      return;
+    }
     void run('file', async () => {
       setFeedback(null);
       setCsvMatches(null);
@@ -110,10 +113,10 @@ export function TransferInboxPanel({
       <h2 className="card-title">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <FileSpreadsheet size={18} aria-hidden="true" />
-          Bandeja de transferencias pendientes · {branch.name}
+          Transferencias por verificar
         </span>
         <span className={`badge ${pendingTransfers.length > 0 ? 'badge-warning' : 'badge-success'}`}>
-          {pendingTransfers.length} pendiente(s)
+          {pendingTransfers.length} {pendingTransfers.length === 1 ? 'pendiente' : 'pendientes'}
         </span>
       </h2>
 
@@ -125,7 +128,7 @@ export function TransferInboxPanel({
 
       {pendingTransfers.length === 0 ? (
         <p className="muted" style={{ marginTop: 0 }}>
-          No hay transferencias pendientes por verificar en {branch.name}.
+          No hay transferencias pendientes.
         </p>
       ) : (
         <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
@@ -237,7 +240,7 @@ export function TransferInboxPanel({
 
             {ambiguousMatches.length > 0 && (
               <div className="alert alert-info" style={{ marginBottom: 0 }}>
-                Las coincidencias ambiguas no se confirman en automático; verifícalas manualmente en la lista superior.
+                Revisa las coincidencias dudosas antes de confirmar.
               </div>
             )}
 

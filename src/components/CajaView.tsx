@@ -326,7 +326,7 @@ export function CajaView({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p className="muted" style={{ margin: 0 }}>
-              No hay un turno abierto en <strong>{branchName}</strong>. Abre un turno nuevo para registrar ventas o confirmar pagos pendientes.
+              Caja cerrada. Abre un turno para cobrar.
             </p>
             {canManage && <div className="cash-controls">
               <label className="field">Fondo inicial (MXN)
@@ -437,9 +437,11 @@ export function CajaView({
                       </span>
                     </td>
                     <td role="cell" data-label="Efectivo esperado" className="num">{formatMxn(m.expectedCashCents)}</td>
-                    <td role="cell" data-label="Efectivo contado" className="num">{shift.status === 'cerrado' ? formatMxn(m.countedCashCents) : '—'}</td>
-                    <td role="cell" data-label="Diferencia" className={`num ${shift.status === 'cerrado' ? (m.differenceCents < 0 ? 'diff-neg' : m.differenceCents > 0 ? 'diff-pos' : '') : ''}`}>
-                      {shift.status === 'cerrado'
+                    <td role="cell" data-label="Efectivo contado" className="num">
+                      {m.countedCashCents !== null ? formatMxn(m.countedCashCents) : shift.status === 'cerrado' ? 'Sin arqueo' : '—'}
+                    </td>
+                    <td role="cell" data-label="Diferencia" className={`num ${(m.differenceCents ?? 0) < 0 ? 'diff-neg' : (m.differenceCents ?? 0) > 0 ? 'diff-pos' : ''}`}>
+                      {m.differenceCents !== null
                         ? `${m.differenceCents > 0 ? '+' : ''}${formatMxn(m.differenceCents)}`
                         : '—'}
                     </td>
@@ -465,13 +467,13 @@ export function CajaView({
         <h2 className="card-title">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <MoonStar size={18} aria-hidden="true" />
-            Cierre diario / nocturno (23:00) · {branchName}
+            Cierre nocturno · 23:00
           </span>
-          <span className="badge badge-info">{branchNightClosings.length} reporte(s)</span>
+          <span className="badge badge-info">{branchNightClosings.length} {branchNightClosings.length === 1 ? 'reporte' : 'reportes'}</span>
         </h2>
 
         <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
-          Registra un único corte nocturno por sucursal y fecha (23:00 hora Matamoros). Si el turno sigue abierto, se cierra en automático con el efectivo esperado; si ya se cerró manualmente, se conserva sin duplicar.
+          Si el turno sigue abierto a las 23:00, el reporte usa el efectivo esperado. Cuenta el efectivo antes de cerrar para registrar el arqueo.
         </p>
 
         {nightFeedback && (
@@ -489,7 +491,7 @@ export function CajaView({
               onClick={() => handleNight()}
             >
               <MoonStar size={16} />
-              {pending === 'night' ? 'Ejecutando corte…' : 'Ejecutar corte de las 23:00'}
+              {pending === 'night' ? 'Ejecutando corte…' : 'Generar cierre nocturno'}
             </button>
 
             {import.meta.env.DEV && (
@@ -518,7 +520,7 @@ export function CajaView({
 
         {branchNightClosings.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            Aún no hay reportes de cierre guardados para {branchName}.
+            Aún no hay cierres nocturnos.
           </p>
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>

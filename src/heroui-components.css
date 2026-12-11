@@ -1,0 +1,37 @@
+/* Import component styles without Tailwind Preflight so legacy screens keep their defaults. */
+@layer theme, components;
+@import "tailwindcss/theme.css" layer(theme);
+@import "@heroui/styles/themes/default";
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/checkbox.css" layer(components);
+@import "@heroui/styles/components/input.css" layer(components);
+
+.segmented .seg-btn.button,
+.payment-mode-btn.button {
+  width: 100%;
+}
+
+.catalog-row-tap.button,
+.order-summary-toggle.button,
+.pos-machine-toggle.button {
+  height: auto;
+  white-space: normal;
+}
+
+.catalog-row-tap.button {
+  justify-content: flex-start;
+}
+
+.checkbox-row .checkbox__control {
+  --accent: var(--primary);
+  --accent-hover: var(--primary-hover);
+  --focus: var(--focus-ring);
+}
+
+@media (pointer: coarse) {
+  .auth-form input[data-slot='input'],
+  #checkout-form input[data-slot='input'] {
+    font-size: 16px;
+  }
+}

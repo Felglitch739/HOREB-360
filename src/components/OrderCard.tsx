@@ -1,3 +1,6 @@
+import { OrderStageBadge } from './OrderStageBadge';
+import { Button } from '@heroui/react/button';
+import { Input } from '@heroui/react/input';
 import { useState } from 'react';
 import {
   ArrowRight,
@@ -8,7 +11,6 @@ import {
   MessageCircle,
   PackageCheck,
   Receipt,
-  Sparkles,
 } from 'lucide-react';
 import { formatMxn, formatMxnCurrency } from '../domain/money';
 import { ENCARGO_STAGES, buildOrderReadyWhatsappMessage, getBranchInfo, getOrderLineItems } from '../domain/rules';
@@ -31,11 +33,6 @@ interface OrderCardProps {
   onDeliverEncargo: (orderId: string) => Promise<void>;
   onRecordWhatsappSent: (orderId: string) => Promise<void>;
 }
-
-const STAGE_LABELS = Object.fromEntries(ENCARGO_STAGES.map((s) => [s.id, s.label])) as Record<
-  EncargoStage,
-  string
->;
 
 const NEXT_STAGE_LABEL: Partial<Record<EncargoStage, string>> = {
   recibido: 'Iniciar lavado',
@@ -118,68 +115,68 @@ export function OrderCard({
 
     if (hasCollectableBalance) {
       return (
-        <button
+        <Button
           type="button"
           className={`btn btn-sm ${activeCheckout ? 'btn-secondary' : 'btn-primary'}`}
-          disabled={!hasOpenShift && !activeCheckout}
+          isDisabled={!hasOpenShift && !activeCheckout}
           aria-controls={activeCheckout ? 'checkout-form' : undefined}
-          onClick={(event) => onStartCheckout(order, event.currentTarget)}
+          onPress={(event) => onStartCheckout(order, event.target instanceof HTMLElement ? event.target : null)}
         >
           {activeCheckout ? 'Ir al cobro' : paymentLines.length > 0 ? 'Cobrar saldo' : 'Cobrar'}
-        </button>
+        </Button>
       );
     }
     if (firstPendingLine) {
       return (
-        <button
+        <Button
           type="button"
           className="btn btn-primary btn-sm"
-          disabled={busyAction !== null}
-          onClick={() =>
+          isDisabled={busyAction !== null}
+          onPress={() =>
             void runBusy(`confirm-${firstPendingLine.id}`, () =>
               onConfirmPaymentLine(firstPendingLine.id),
             )
           }
         >
           Confirmar {formatMxn(firstPendingLine.amountCents)}
-        </button>
+        </Button>
       );
     }
     if (order.serviceType === 'encargo' && nextStageLabel) {
       return (
-        <button
+        <Button
           type="button"
           className="btn btn-secondary btn-sm"
-          disabled={busyAction !== null}
-          onClick={() => void runBusy('advance', () => onAdvanceEncargo(order.id))}
+          isDisabled={busyAction !== null}
+          onPress={() => void runBusy('advance', () => onAdvanceEncargo(order.id))}
         >
           {nextStageLabel}
-        </button>
+        </Button>
       );
     }
     if (pendingCents === 0 && (!ticket || ticket.status !== 'emitido')) {
       return (
-        <button
+        <Button
           type="button"
           className={`btn btn-sm ${ticket?.status === 'fallo' ? 'btn-danger' : 'btn-primary'}`}
-          onClick={() => onOpenTicket(order.id)}
+          onPress={() => onOpenTicket(order.id)}
         >
           <Receipt size={15} />
           {ticket?.status === 'fallo' ? 'Reintentar ticket' : 'Emitir ticket'}
-        </button>
+        </Button>
       );
     }
     if (deliverCheck.allowed) {
       return (
-        <button
+        <Button
           type="button"
           className="btn btn-success btn-sm"
-          disabled={busyAction !== null}
-          onClick={() => void runBusy('deliver', () => onDeliverEncargo(order.id))}
+          isDisabled={busyAction !== null}
+          onPress={() => void runBusy('deliver', () => onDeliverEncargo(order.id))}
         >
           <PackageCheck size={15} />
           Entregar
-        </button>
+        </Button>
       );
     }
     return null;
@@ -200,31 +197,17 @@ export function OrderCard({
       }`}
     >
       <div className="order-summary-row">
-        <button
+        <Button
           type="button"
           className="order-summary-toggle"
           aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
+          onPress={() => setExpanded((prev) => !prev)}
         >
           <div className="order-summary-top">
             <span className="order-folio">{order.folio}</span>
-            {order.serviceType === 'encargo' && order.encargoStage ? (
-              <span
-                className={`badge ${
-                  order.encargoStage === 'entregado'
-                    ? 'badge-success'
-                    : order.encargoStage === 'listo'
-                      ? 'badge-info'
-                      : 'badge-warning'
-                }`}
-              >
-                {STAGE_LABELS[order.encargoStage]}
-              </span>
-            ) : (
-              <span className="badge badge-info">Autoservicio</span>
-            )}
+            <OrderStageBadge stage={order.serviceType === 'encargo' ? order.encargoStage : null} />
             {activeCheckout ? (
-              <span className="badge badge-info">Cobro en curso</span>
+              <span className="badge badge-progress">Cobro en curso</span>
             ) : pendingCents > 0 && (
               <span className="badge badge-warning">Pendiente {formatMxn(pendingCents)}</span>
             )}
@@ -235,17 +218,17 @@ export function OrderCard({
             </span>
             <span className="muted">· {dateTimeStr}</span>
           </div>
-        </button>
+        </Button>
 
         <div className="order-summary-right">
           <strong className="order-total">{formatMxnCurrency(order.totalCents)}</strong>
           {quickAction}
-          <button
+          <Button
             type="button"
             className="order-expand-btn"
             aria-label={expanded ? `Ocultar detalle de ${order.folio}` : `Ver detalle de ${order.folio}`}
             aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
+            onPress={() => setExpanded((prev) => !prev)}
           >
             <ChevronDown
               size={16}
@@ -255,7 +238,7 @@ export function OrderCard({
                 transition: 'transform 0.16s ease',
               }}
             />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -344,7 +327,7 @@ export function OrderCard({
 
                   {line.status === 'pendiente' && (
                     <div className="payment-confirm-inline">
-                      <input
+                      <Input
                         className="input input-sm"
                         placeholder={
                           line.method === 'tarjeta'
@@ -358,11 +341,11 @@ export function OrderCard({
                         }
                         maxLength={60}
                       />
-                      <button
+                      <Button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        disabled={busyAction !== null}
-                        onClick={() =>
+                        isDisabled={busyAction !== null}
+                        onPress={() =>
                           void runBusy(`confirm-${line.id}`, () =>
                             onConfirmPaymentLine(line.id, refDrafts[line.id]?.trim() || undefined),
                           )
@@ -371,7 +354,7 @@ export function OrderCard({
                         {line.method === 'tarjeta'
                           ? 'Registrar pago aprobado en terminal'
                           : 'Marcar transferencia verificada'}
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -389,13 +372,13 @@ export function OrderCard({
                   const available = machine.status === 'disponible';
                   const active = selectedNextMachines.includes(machine.id);
                   return (
-                    <button
+                    <Button
                       key={machine.id}
                       type="button"
-                      disabled={!available}
+                      isDisabled={!available}
                       aria-pressed={active}
                       className={`machine-chip ${active ? 'active' : ''} status-${machine.status}`}
-                      onClick={() =>
+                      onPress={() =>
                         setSelectedNextMachines((prev) =>
                           prev.includes(machine.id)
                             ? prev.filter((id) => id !== machine.id)
@@ -411,7 +394,7 @@ export function OrderCard({
                             ? `En uso (${machine.currentOrderFolio ?? ''})`
                             : 'Fuera serv.'}
                       </small>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -445,15 +428,15 @@ export function OrderCard({
                   Abrir WhatsApp
                 </a>
                 {!order.whatsappSentAt && (
-                  <button
+                  <Button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={busyAction !== null}
-                    onClick={() => void runBusy('wa-sent', () => onRecordWhatsappSent(order.id))}
+                    isDisabled={busyAction !== null}
+                    onPress={() => void runBusy('wa-sent', () => onRecordWhatsappSent(order.id))}
                   >
                     <CheckCircle2 size={14} />
                     Registrar aviso enviado
-                  </button>
+                  </Button>
                 )}
               </div>
               {order.whatsappSentBy && (
@@ -466,19 +449,19 @@ export function OrderCard({
 
           <div className="order-actions">
             {order.serviceType === 'encargo' && pendingCents > 0 && !firstPendingLine && (
-              <button
+              <Button
                 type="button"
                 className={`btn btn-sm ${activeCheckout ? 'btn-secondary' : 'btn-primary'}`}
-                disabled={!hasOpenShift && !activeCheckout}
+                isDisabled={!hasOpenShift && !activeCheckout}
                 aria-controls={activeCheckout ? 'checkout-form' : undefined}
-                onClick={(event) => onStartCheckout(order, event.currentTarget)}
+                onPress={(event) => onStartCheckout(order, event.target instanceof HTMLElement ? event.target : null)}
               >
                 {activeCheckout ? 'Ir al cobro' : paymentLines.length > 0 ? 'Cobrar saldo' : 'Cobrar encargo'}
-              </button>
+              </Button>
             )}
 
             {pendingCents === 0 && (
-              <button
+              <Button
                 type="button"
                 className={`btn btn-sm ${
                   ticket?.status === 'fallo'
@@ -487,7 +470,7 @@ export function OrderCard({
                       ? 'btn-secondary'
                       : 'btn-primary'
                 }`}
-                onClick={() => onOpenTicket(order.id)}
+                onPress={() => onOpenTicket(order.id)}
               >
                 <Receipt size={16} />
                 {ticket?.status === 'emitido'
@@ -495,15 +478,15 @@ export function OrderCard({
                   : ticket?.status === 'fallo'
                     ? 'Reintentar ticket (falló)'
                     : 'Emitir ticket'}
-              </button>
+              </Button>
             )}
 
             {order.serviceType === 'encargo' && nextStageLabel && (
-              <button
+              <Button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                disabled={busyAction !== null}
-                onClick={() =>
+                isDisabled={busyAction !== null}
+                onPress={() =>
                   void runBusy('advance', async () => {
                     const machinesToAssign = selectedNextMachines.length > 0 ? selectedNextMachines : undefined;
                     await onAdvanceEncargo(order.id, machinesToAssign);
@@ -511,22 +494,21 @@ export function OrderCard({
                   })
                 }
               >
-                <Sparkles size={16} />
                 {nextStageLabel}
-                <ArrowRight size={14} />
-              </button>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Button>
             )}
 
             {deliverCheck.allowed && (
-              <button
+              <Button
                 type="button"
                 className="btn btn-success btn-sm"
-                disabled={busyAction !== null}
-                onClick={() => void runBusy('deliver', () => onDeliverEncargo(order.id))}
+                isDisabled={busyAction !== null}
+                onPress={() => void runBusy('deliver', () => onDeliverEncargo(order.id))}
               >
                 <PackageCheck size={16} />
                 Entregar orden
-              </button>
+              </Button>
             )}
           </div>
         </div>

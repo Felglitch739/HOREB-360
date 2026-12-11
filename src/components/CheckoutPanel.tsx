@@ -1,5 +1,8 @@
+import { Button } from '@heroui/react/button';
+import { Checkbox } from '@heroui/react/checkbox';
+import { Input } from '@heroui/react/input';
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Banknote, ChevronDown, CreditCard, Gift, Layers, Minus, Plus, Receipt, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Banknote, ChevronDown, CreditCard, Gift, Layers, Minus, Package, Plus, Receipt, Trash2, UserPlus, WashingMachine } from 'lucide-react';
 import { calculateTender, formatMxn, formatMxnCurrency, parsePesosToCents } from '../domain/money';
 import type { CreateOrderInput, PaymentInputLine } from '../domain/rules';
 import type { BranchId, CatalogItem, Customer, Machine, Order, ServiceType } from '../domain/types';
@@ -9,6 +12,12 @@ type PaymentMode = 'efectivo' | 'tarjeta' | 'transferencia' | 'mixto';
 type EncargoPayTiming = 'defer' | 'partial' | 'full';
 
 const QUICK_CASH_BILLS_CENTS = [5000, 10000, 20000, 50000, 100000];
+
+function focusCheckoutSection(id: string) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 
 function formatInputPesos(cents: number): string {
   if (cents <= 0) return '0';
@@ -348,48 +357,53 @@ export function CheckoutPanel({
     </div>
   ) : freeCoverAll ? (
     <div className="alert alert-success">
-      Orden cubierta al 100% con <strong>1 combo gratis de lealtad ($0.00)</strong>. Al completar la orden se emitirá su boleto de rifa.
+      {loyaltyDiscountCents > 0
+        ? <>Se aplicó <strong>1 combo gratis de lealtad</strong>. Al completar la orden se emitirá su boleto de rifa.</>
+        : 'El descuento cubre el total de la orden.'}
     </div>
   ) : (
-    <div className="pos-payment-block">
+    <div
+      className="pos-payment-block"
+      onChange={() => { if (feedback?.type === 'error') onFeedback(null); }}
+    >
       <div className="pos-section-label">Método de pago</div>
       <div className="payment-mode-tabs" role="group" aria-label="Método de pago">
-        <button
+        <Button
           type="button"
           className={`payment-mode-btn${paymentMode === 'efectivo' ? ' active' : ''}`}
           aria-pressed={paymentMode === 'efectivo'}
-          onClick={() => selectPaymentMode('efectivo')}
+          onPress={() => selectPaymentMode('efectivo')}
         >
           <Banknote size={15} aria-hidden="true" />
           <span>Efectivo</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={`payment-mode-btn${paymentMode === 'tarjeta' ? ' active' : ''}`}
           aria-pressed={paymentMode === 'tarjeta'}
-          onClick={() => selectPaymentMode('tarjeta')}
+          onPress={() => selectPaymentMode('tarjeta')}
         >
           <CreditCard size={15} aria-hidden="true" />
           <span>Tarjeta</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={`payment-mode-btn${paymentMode === 'transferencia' ? ' active' : ''}`}
           aria-pressed={paymentMode === 'transferencia'}
-          onClick={() => selectPaymentMode('transferencia')}
+          onPress={() => selectPaymentMode('transferencia')}
         >
           <ArrowLeftRight size={15} aria-hidden="true" />
           <span>Transf.</span>
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className={`payment-mode-btn${paymentMode === 'mixto' ? ' active' : ''}`}
           aria-pressed={paymentMode === 'mixto'}
-          onClick={() => selectPaymentMode('mixto')}
+          onPress={() => selectPaymentMode('mixto')}
         >
           <Layers size={15} aria-hidden="true" />
           <span>Mixto</span>
-        </button>
+        </Button>
       </div>
 
       {paymentMode === 'efectivo' && (
@@ -400,7 +414,7 @@ export function CheckoutPanel({
             </label>
             <div className="split-amount-wrap">
               <span>$</span>
-              <input
+              <Input
                 id="cash-received-input"
                 aria-label="Monto efectivo MXN"
                 placeholder="0.00"
@@ -417,18 +431,18 @@ export function CheckoutPanel({
                 const valueStr = formatInputPesos(option.cents);
                 const isSelected = cashInput === valueStr;
                 return (
-                  <button
+                  <Button
                     key={option.label}
                     type="button"
                     className={`quick-cash-chip${isSelected ? ' active' : ''}`}
                     aria-pressed={isSelected}
-                    onClick={() => {
+                    onPress={() => {
                       setCashInput(valueStr);
                       onFeedback(null);
                     }}
                   >
                     {option.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -444,7 +458,7 @@ export function CheckoutPanel({
             </label>
             <div className="split-amount-wrap">
               <span>$</span>
-              <input
+              <Input
                 id="card-amount-input"
                 aria-label="Monto tarjeta MXN"
                 inputMode="decimal"
@@ -454,16 +468,16 @@ export function CheckoutPanel({
               />
             </div>
           </div>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={confirmCardNow}
-              onChange={(e) => setConfirmCardNow(e.target.checked)}
-            />
-            Registrar pago aprobado en terminal
-          </label>
+          <Checkbox isSelected={confirmCardNow} onChange={setConfirmCardNow}>
+            <Checkbox.Content className="checkbox-row">
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              Registrar pago aprobado en terminal
+            </Checkbox.Content>
+          </Checkbox>
           {confirmCardNow && (
-            <input
+            <Input
               className="input input-sm"
               aria-label="Referencia de pago en terminal"
               placeholder="Referencia / folio terminal (opcional)"
@@ -483,7 +497,7 @@ export function CheckoutPanel({
             </label>
             <div className="split-amount-wrap">
               <span>$</span>
-              <input
+              <Input
                 id="transfer-amount-input"
                 aria-label="Monto transferencia MXN"
                 inputMode="decimal"
@@ -493,21 +507,21 @@ export function CheckoutPanel({
               />
             </div>
           </div>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={confirmTransferNow}
-              onChange={(e) => setConfirmTransferNow(e.target.checked)}
-            />
-            Marcar transferencia verificada
-          </label>
+          <Checkbox isSelected={confirmTransferNow} onChange={setConfirmTransferNow}>
+            <Checkbox.Content className="checkbox-row">
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              Marcar transferencia verificada
+            </Checkbox.Content>
+          </Checkbox>
           {isOffline && (
             <small className="muted" style={{ display: 'block' }}>
               Sin internet: valida manualmente en terminal o app bancaria antes de confirmar.
             </small>
           )}
           {confirmTransferNow && (
-            <input
+            <Input
               className="input input-sm"
               aria-label="Referencia de transferencia verificada"
               placeholder="Referencia bancaria / clave rastreo (opcional)"
@@ -526,7 +540,7 @@ export function CheckoutPanel({
               <strong>Efectivo recibido</strong>
               <div className="split-amount-wrap">
                 <span>$</span>
-                <input
+                <Input
                   aria-label="Monto efectivo MXN"
                   placeholder="0.00"
                   inputMode="decimal"
@@ -543,7 +557,7 @@ export function CheckoutPanel({
               <strong>Tarjeta (terminal)</strong>
               <div className="split-amount-wrap">
                 <span>$</span>
-                <input
+                <Input
                   aria-label="Monto tarjeta MXN"
                   inputMode="decimal"
                   className="input"
@@ -554,16 +568,16 @@ export function CheckoutPanel({
             </div>
             {(tender.ok && tender.card > 0) || confirmCardNow ? (
               <>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={confirmCardNow}
-                    onChange={(e) => setConfirmCardNow(e.target.checked)}
-                  />
-                  Registrar pago aprobado en terminal
-                </label>
+                <Checkbox isSelected={confirmCardNow} onChange={setConfirmCardNow}>
+                  <Checkbox.Content className="checkbox-row">
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    Registrar pago aprobado en terminal
+                  </Checkbox.Content>
+                </Checkbox>
                 {confirmCardNow && (
-                  <input
+                  <Input
                     className="input input-sm"
                     aria-label="Referencia de pago en terminal"
                     placeholder="Referencia / folio terminal (opcional)"
@@ -581,7 +595,7 @@ export function CheckoutPanel({
               <strong>Transferencia</strong>
               <div className="split-amount-wrap">
                 <span>$</span>
-                <input
+                <Input
                   aria-label="Monto transferencia MXN"
                   inputMode="decimal"
                   className="input"
@@ -592,21 +606,21 @@ export function CheckoutPanel({
             </div>
             {(tender.ok && tender.transfer > 0) || confirmTransferNow ? (
               <>
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={confirmTransferNow}
-                    onChange={(e) => setConfirmTransferNow(e.target.checked)}
-                  />
-                  Marcar transferencia verificada
-                </label>
+                <Checkbox isSelected={confirmTransferNow} onChange={setConfirmTransferNow}>
+                  <Checkbox.Content className="checkbox-row">
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    Marcar transferencia verificada
+                  </Checkbox.Content>
+                </Checkbox>
                 {isOffline && (
                   <small className="muted" style={{ display: 'block' }}>
                     Sin internet: valida manualmente en terminal o app bancaria antes de confirmar.
                   </small>
                 )}
                 {confirmTransferNow && (
-                  <input
+                  <Input
                     className="input input-sm"
                     aria-label="Referencia de transferencia verificada"
                     placeholder="Referencia bancaria / clave rastreo (opcional)"
@@ -631,14 +645,14 @@ export function CheckoutPanel({
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span>{feedback.text}</span>
         {feedback.type === 'success' && feedback.orderId && (
-          <button
+          <Button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => onOpenTicket(feedback.orderId!)}
+            onPress={() => onOpenTicket(feedback.orderId!)}
           >
             <Receipt size={15} />
             Ver / emitir comprobante
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -648,7 +662,7 @@ export function CheckoutPanel({
     <div className="checkout-footer-bar">
       <div className="summary-bar" aria-live="polite">
         <span className="checkout-total"><span>Total</span> <strong>{formatMxnCurrency(totalCents)}</strong></span>
-        {deferPayment ? (
+        {!checkoutOrder && selectedItems.length === 0 ? null : deferPayment ? (
           <strong>Por cobrar al entregar</strong>
         ) : freeCoverAll ? (
           <strong style={{ color: 'var(--success)' }}>Cubierto ($0.00)</strong>
@@ -669,11 +683,11 @@ export function CheckoutPanel({
         ) : null}
       </div>
 
-      <button
+      <Button
         type="submit"
         data-tour-id="pos-submit-order"
         className="btn btn-primary btn-full checkout-submit-btn"
-        disabled={!openShift || submitting || (!checkoutOrder && selectedItems.length === 0)}
+        isDisabled={!openShift || submitting || (!checkoutOrder && selectedItems.length === 0)}
       >
         {submitting ? 'Guardando…'
           : checkoutOrder ? 'Guardar cobro'
@@ -681,7 +695,7 @@ export function CheckoutPanel({
           : isPartialMode && paidCents > 0 && paidCents < totalCents ? 'Guardar encargo con anticipo'
           : freeCoverAll ? 'Guardar orden'
           : 'Guardar orden y pago'}
-      </button>
+      </Button>
     </div>
   );
 
@@ -714,25 +728,25 @@ export function CheckoutPanel({
           {feedbackBanner}
           {footerBar}
 
-          <button
+          <Button
             type="button"
             className="btn btn-secondary btn-full"
             style={{ marginTop: 8 }}
-            onClick={() => {
+            onPress={() => {
               onCancelCheckout(true);
               resetPaymentInputs();
               onFeedback(null);
             }}
           >
             Cancelar cobro
-          </button>
+          </Button>
         </form>
         <div className="field" style={{ marginTop: 10 }}>
-          <button
+          <Button
             type="button"
             className="pos-machine-toggle"
             aria-expanded={showExtraDetails}
-            onClick={() => setShowExtraDetails((prev) => !prev)}
+            onPress={() => setShowExtraDetails((prev) => !prev)}
           >
             <span className="pos-machine-toggle-left">
               <strong>Datos adicionales (entrega, peso, notas, descuento)</strong>
@@ -748,13 +762,13 @@ export function CheckoutPanel({
                 transition: 'transform 0.15s ease',
               }}
             />
-          </button>
+          </Button>
           {showExtraDetails && (
             <div className="quick-customer-box" style={{ marginTop: 8 }}>
               <div className="quick-customer-inputs">
                 <label className="field" style={{ marginBottom: 0 }}>
                   Peso aprox. (kg)
-                  <input
+                  <Input
                     className="input input-sm"
                     inputMode="decimal"
                     placeholder="Ej. 6.5"
@@ -764,7 +778,7 @@ export function CheckoutPanel({
                 </label>
                 <label className="field" style={{ marginBottom: 0 }}>
                   Entrega prometida
-                  <input
+                  <Input
                     className="input input-sm"
                     placeholder="Ej. Hoy 18:00"
                     value={promisedDeliveryAt}
@@ -774,7 +788,7 @@ export function CheckoutPanel({
                 </label>
                 <label className="field" style={{ marginBottom: 0 }}>
                   Descuento manual (MXN)
-                  <input
+                  <Input
                     className="input input-sm"
                     inputMode="decimal"
                     placeholder="0.00"
@@ -785,7 +799,7 @@ export function CheckoutPanel({
               </div>
               <label className="field" style={{ marginBottom: 0 }}>
                 Notas del pedido
-                <input
+                <Input
                   className="input input-sm"
                   placeholder="Ej. Ropa delicada, sin suavizante…"
                   value={orderNotes}
@@ -818,49 +832,49 @@ export function CheckoutPanel({
           <div className="field">
             <span className="checkout-field-label" id="checkout-service-label">Tipo de servicio</span>
             <div className="segmented" data-tour-id="pos-service-toggle" role="group" aria-labelledby="checkout-service-label">
-              <button
+              <Button
                 type="button"
                 className={`seg-btn ${serviceType === 'autoservicio' ? 'active' : ''}`}
                 aria-pressed={serviceType === 'autoservicio'}
-                onClick={() => setServiceType('autoservicio')}
+                onPress={() => setServiceType('autoservicio')}
               >
                 Autoservicio
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 data-tour-id="pos-service-encargo"
                 className={`seg-btn ${serviceType === 'encargo' ? 'active' : ''}`}
                 aria-pressed={serviceType === 'encargo'}
-                onClick={() => setServiceType('encargo')}
+                onPress={() => setServiceType('encargo')}
               >
                 Encargo
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="field">
             <div className="catalog-head-row">
               <span className="checkout-field-label">Cliente y lealtad</span>
-              <button
+              <Button
                 type="button"
                 data-tour-id="pos-new-customer-btn"
                 className="ticket-fallback-link"
                 aria-expanded={showNewCustomer}
-                onClick={() => setShowNewCustomer((prev) => !prev)}
+                onPress={() => setShowNewCustomer((prev) => !prev)}
               >
                 <UserPlus size={15} aria-hidden="true" />
                 {showNewCustomer ? 'Cerrar alta' : 'Nuevo cliente'}
-              </button>
+              </Button>
             </div>
 
             <CustomSelect
               ariaLabel="Cliente para la orden"
               value={selectedCustomerId}
               options={[
-                { value: '', label: 'Cobro rápido (sin ficha)' },
+                { value: '', label: 'Sin ficha' },
                 ...customers.map((c) => ({
                   value: c.id,
-                  label: `${c.name} (${c.combosTowardFree}/10${c.freeCombosAvailable > 0 ? ` · ${c.freeCombosAvailable} gratis` : ''})`,
+                  label: c.name,
                 })),
               ]}
               onChange={(val) => {
@@ -876,7 +890,7 @@ export function CheckoutPanel({
             <span>
               Lealtad: <strong>{selectedCustomer.combosTowardFree}/10 combos</strong>
               {selectedCustomer.freeCombosAvailable > 0
-                ? ` · ¡Tiene ${selectedCustomer.freeCombosAvailable} combo(s) gratis!`
+                ? ` · ${selectedCustomer.freeCombosAvailable} gratis`
                 : ''}
             </span>
           </div>
@@ -885,7 +899,7 @@ export function CheckoutPanel({
         {showNewCustomer && (
           <div className="quick-customer-box" style={{ marginTop: 0, marginBottom: 14 }}>
             <div className="quick-customer-inputs">
-              <input
+              <Input
                 className="input input-sm"
                 data-tour-id="pos-new-customer-name"
                 aria-label="Nombre del cliente"
@@ -894,7 +908,7 @@ export function CheckoutPanel({
                 onChange={(e) => setNewCustName(e.target.value)}
                 maxLength={80}
               />
-              <input
+              <Input
                 className="input input-sm"
                 data-tour-id="pos-new-customer-phone"
                 type="tel"
@@ -916,12 +930,12 @@ export function CheckoutPanel({
                 />
                 Autoriza avisos por WhatsApp
               </label>
-              <button
+              <Button
                 type="button"
                 data-tour-id="pos-new-customer-save"
-                className="btn btn-secondary btn-sm"
-                disabled={savingCustomer}
-                onClick={async () => {
+                className="btn btn-secondary btn-sm pos-customer-save"
+                isDisabled={savingCustomer}
+                onPress={async () => {
                   setSavingCustomer(true);
                   const res = await onUpsertCustomer(branchId, {
                     name: newCustName,
@@ -942,8 +956,8 @@ export function CheckoutPanel({
                   setShowNewCustomer(false);
                 }}
               >
-                Guardar ficha y seleccionar
-              </button>
+                Guardar cliente
+              </Button>
             </div>
           </div>
         )}
@@ -952,7 +966,7 @@ export function CheckoutPanel({
           <div className="field" style={{ display: 'grid', gap: 10 }}>
             <div>
               <label htmlFor="alias-input">Referencia de encargo *</label>
-              <input
+              <Input
                 id="alias-input"
                 className="input"
                 value={customerAlias}
@@ -961,32 +975,32 @@ export function CheckoutPanel({
               />
             </div>
             <div>
-              <span className="checkout-field-label" id="encargo-timing-label">Modalidad de cobro</span>
+              <span className="checkout-field-label" id="encargo-timing-label">Cuándo cobrar</span>
               <div className="segmented segmented-3" role="group" aria-labelledby="encargo-timing-label">
-                <button
+                <Button
                   type="button"
                   className={`seg-btn ${encargoPayTiming === 'full' ? 'active' : ''}`}
                   aria-pressed={encargoPayTiming === 'full'}
-                  onClick={() => setEncargoPayTiming('full')}
+                  onPress={() => setEncargoPayTiming('full')}
                 >
                   Pago completo
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={`seg-btn ${encargoPayTiming === 'partial' ? 'active' : ''}`}
                   aria-pressed={encargoPayTiming === 'partial'}
-                  onClick={() => setEncargoPayTiming('partial')}
+                  onPress={() => setEncargoPayTiming('partial')}
                 >
-                  Anticipo parcial
-                </button>
-                <button
+                  Anticipo
+                </Button>
+                <Button
                   type="button"
                   className={`seg-btn ${encargoPayTiming === 'defer' ? 'active' : ''}`}
                   aria-pressed={encargoPayTiming === 'defer'}
-                  onClick={() => setEncargoPayTiming('defer')}
+                  onPress={() => setEncargoPayTiming('defer')}
                 >
                   Al recoger
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -994,12 +1008,7 @@ export function CheckoutPanel({
 
         <div className="field">
           <div className="catalog-head-row">
-            <span className="checkout-field-label" id="checkout-catalog-label">Servicios y productos</span>
-            {selectedItems.length > 0 && (
-              <span className="muted" style={{ fontSize: '0.8rem' }}>
-                {selectedItems.reduce((sum, entry) => sum + entry.quantity, 0)} seleccionado(s)
-              </span>
-            )}
+            <span className="checkout-field-label" id="checkout-catalog-label" tabIndex={-1}>Servicios y productos</span>
           </div>
 
           {(hasMachineItems && hasExtraItems) || activeCatalog.length >= 6 ? (
@@ -1009,24 +1018,24 @@ export function CheckoutPanel({
                   {(
                     [
                       { id: 'todos', label: 'Todos' },
-                      { id: 'servicios', label: 'Lavado / Secado' },
-                      { id: 'extras', label: 'Insumos y extras' },
+                      { id: 'servicios', label: 'Servicios' },
+                      { id: 'extras', label: 'Extras' },
                     ] as const
                   ).map((cat) => (
-                    <button
+                    <Button
                       key={cat.id}
                       type="button"
                       className={`filter-pill${catalogCategory === cat.id ? ' active' : ''}`}
                       aria-pressed={catalogCategory === cat.id}
-                      onClick={() => setCatalogCategory(cat.id)}
+                      onPress={() => setCatalogCategory(cat.id)}
                     >
                       {cat.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
               {activeCatalog.length >= 6 && (
-                <input
+                <Input
                   className="input input-sm pos-catalog-search"
                   aria-label="Filtrar catálogo"
                   placeholder="Filtrar producto o servicio…"
@@ -1040,44 +1049,46 @@ export function CheckoutPanel({
           <div className="catalog-grid pos-catalog-grid" role="group" aria-labelledby="checkout-catalog-label">
             {visibleCatalog.map((item) => {
               const qty = quantities[item.id] ?? 0;
+              const ItemIcon = item.requiresMachine ? WashingMachine : Package;
               return (
                 <div key={item.id} className={`catalog-row ${qty > 0 ? 'selected' : ''}`}>
-                  <button
+                  <Button
                     type="button"
                     className="catalog-row-tap"
-                    onClick={() => updateItemQuantity(item.id, 1)}
+                    onPress={() => updateItemQuantity(item.id, 1)}
                     aria-label={`Agregar 1 ${item.name}`}
                   >
-                    <div className="catalog-row-info">
+                    <ItemIcon className="catalog-item-icon" size={20} strokeWidth={1.7} aria-hidden="true" />
+                    <span className="catalog-row-info">
                       <strong>{item.name}</strong>
                       <small>
-                        {formatMxn(item.priceCents)} c/u
+                        {formatMxn(item.priceCents)}
                         {item.pricePendingConfirmation ? ' · Ref.' : ''}
                       </small>
-                    </div>
-                  </button>
+                    </span>
+                  </Button>
                   <div className="catalog-qty-controls">
-                    <button
+                    <Button
                       type="button"
                       className="btn btn-secondary btn-sm qty-btn"
-                      onClick={() => updateItemQuantity(item.id, -1)}
-                      disabled={qty === 0}
+                      onPress={() => updateItemQuantity(item.id, -1)}
+                      isDisabled={qty === 0}
                       aria-label={`Quitar ${item.name}`}
                     >
                       <Minus size={14} />
-                    </button>
+                    </Button>
                     <span className="qty-value" aria-live="polite">
                       {qty}
                     </span>
-                    <button
+                    <Button
                       type="button"
                       data-tour-id={`pos-catalog-add-${item.id}`}
                       className="btn btn-secondary btn-sm qty-btn"
-                      onClick={() => updateItemQuantity(item.id, 1)}
+                      onPress={() => updateItemQuantity(item.id, 1)}
                       aria-label={`Agregar ${item.name}`}
                     >
                       <Plus size={14} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -1086,24 +1097,24 @@ export function CheckoutPanel({
         </div>
 
         {canRedeemFreeCombo && comboEntry && (
-          <label className="checkbox-row field" style={{ border: '1px solid var(--success-border)', background: 'var(--success-soft)' }}>
-            <input
-              type="checkbox"
-              checked={redeemFreeCombo}
-              onChange={(event) => setRedeemFreeCombo(event.target.checked)}
-            />
-            <Gift size={16} aria-hidden="true" />
-            Aplicar 1 combo gratis disponible (-{formatMxn(comboEntry.item.priceCents)}) y generar boleto rifa al completar
-          </label>
+          <Checkbox isSelected={redeemFreeCombo} onChange={setRedeemFreeCombo}>
+            <Checkbox.Content className="checkbox-row field" style={{ border: '1px solid var(--success-border)', background: 'var(--success-soft)' }}>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Gift size={16} aria-hidden="true" />
+              Aplicar 1 combo gratis disponible (-{formatMxn(comboEntry.item.priceCents)}) y generar boleto rifa al completar
+            </Checkbox.Content>
+          </Checkbox>
         )}
 
         {needsMachine && washers.length > 0 && (
           <div className="field" style={{ marginBottom: 0 }}>
-            <button
+            <Button
               type="button"
               className="pos-machine-toggle"
               aria-expanded={showMachinePicker}
-              onClick={() => setShowMachinePicker((prev) => !prev)}
+              onPress={() => setShowMachinePicker((prev) => !prev)}
             >
               <span className="pos-machine-toggle-left">
                 <strong>Asignar lavadora (opcional)</strong>
@@ -1121,20 +1132,20 @@ export function CheckoutPanel({
                   transition: 'transform 0.15s ease',
                 }}
               />
-            </button>
+            </Button>
             {showMachinePicker && (
               <div className="machine-picker" style={{ marginTop: 8 }} role="group" aria-label="Lavadoras de la sucursal">
                 {washers.map((machine) => {
                   const available = machine.status === 'disponible';
                   const active = selectedMachineIds.includes(machine.id);
                   return (
-                    <button
+                    <Button
                       key={machine.id}
                       type="button"
-                      disabled={!available}
+                      isDisabled={!available}
                       aria-pressed={active}
                       className={`machine-chip ${active ? 'active' : ''} status-${machine.status}`}
-                      onClick={() => toggleMachine(machine.id)}
+                      onPress={() => toggleMachine(machine.id)}
                     >
                       <strong>{machine.code}</strong>
                       <small>
@@ -1144,7 +1155,7 @@ export function CheckoutPanel({
                             ? `En uso (${machine.currentOrderFolio ?? ''})`
                             : 'Fuera de serv.'}
                       </small>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -1152,11 +1163,11 @@ export function CheckoutPanel({
           </div>
         )}
         <div className="field" style={{ marginTop: 10 }}>
-          <button
+          <Button
             type="button"
             className="pos-machine-toggle"
             aria-expanded={showExtraDetails}
-            onClick={() => setShowExtraDetails((prev) => !prev)}
+            onPress={() => setShowExtraDetails((prev) => !prev)}
           >
             <span className="pos-machine-toggle-left">
               <strong>Datos adicionales (entrega, peso, notas, descuento)</strong>
@@ -1172,13 +1183,13 @@ export function CheckoutPanel({
                 transition: 'transform 0.15s ease',
               }}
             />
-          </button>
+          </Button>
           {showExtraDetails && (
             <div className="quick-customer-box" style={{ marginTop: 8 }}>
               <div className="quick-customer-inputs">
                 <label className="field" style={{ marginBottom: 0 }}>
                   Peso aprox. (kg)
-                  <input
+                  <Input
                     className="input input-sm"
                     inputMode="decimal"
                     placeholder="Ej. 6.5"
@@ -1188,7 +1199,7 @@ export function CheckoutPanel({
                 </label>
                 <label className="field" style={{ marginBottom: 0 }}>
                   Entrega prometida
-                  <input
+                  <Input
                     className="input input-sm"
                     placeholder="Ej. Hoy 18:00"
                     value={promisedDeliveryAt}
@@ -1198,7 +1209,7 @@ export function CheckoutPanel({
                 </label>
                 <label className="field" style={{ marginBottom: 0 }}>
                   Descuento manual (MXN)
-                  <input
+                  <Input
                     className="input input-sm"
                     inputMode="decimal"
                     placeholder="0.00"
@@ -1209,7 +1220,7 @@ export function CheckoutPanel({
               </div>
               <label className="field" style={{ marginBottom: 0 }}>
                 Notas del pedido
-                <input
+                <Input
                   className="input input-sm"
                   placeholder="Ej. Ropa delicada, sin suavizante…"
                   value={orderNotes}
@@ -1220,17 +1231,27 @@ export function CheckoutPanel({
             </div>
           )}
         </div>
+        {selectedItems.length > 0 && (
+          <Button type="button" className="btn btn-primary pos-review-link" onPress={() => focusCheckoutSection('pos-payment')}>
+            <span>Revisar orden</span>
+            <strong>{formatMxnCurrency(totalCents)}</strong>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Button>
+        )}
       </section>
 
-      <aside className="card pos-payment-col" aria-label="Resumen y pago">
+      <aside id="pos-payment" className="card pos-payment-col" aria-label="Resumen y pago" tabIndex={-1}>
+        <Button type="button" className="pos-return-link" onPress={() => focusCheckoutSection('checkout-catalog-label')}>
+          <ArrowLeft size={16} aria-hidden="true" /> Volver al catálogo
+        </Button>
         <h3 className="card-title pos-payment-title">
           <span>Resumen y pago</span>
           <div className="card-title-actions">
             {selectedItems.length > 0 && (
-              <button
+              <Button
                 type="button"
                 className="ticket-fallback-link"
-                onClick={() => {
+                onPress={() => {
                   setQuantities({});
                   setRedeemFreeCombo(false);
                   setSelectedMachineIds([]);
@@ -1238,16 +1259,16 @@ export function CheckoutPanel({
                 }}
               >
                 <Trash2 size={13} aria-hidden="true" /> Vaciar
-              </button>
+              </Button>
             )}
-            <span className="badge badge-info">{serviceType === 'encargo' ? 'Encargo' : 'Autoservicio'}</span>
           </div>
         </h3>
 
         <div className="pos-summary-box">
+          {selectedCustomer && <p className="pos-summary-customer">Cliente · <strong>{selectedCustomer.name}</strong></p>}
           {selectedItems.length === 0 ? (
             <p className="muted" style={{ margin: 0, fontSize: '0.86rem' }}>
-              Agrega servicios del catálogo para calcular el total.
+              Aún no hay artículos en la orden.
             </p>
           ) : (
             <ul className="pos-summary-list">

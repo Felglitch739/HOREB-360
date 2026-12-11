@@ -1,3 +1,4 @@
+import { Button } from '@heroui/react/button';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
@@ -284,14 +285,14 @@ export function MostradorView({
                     {matchingOrders.length} de {branchOrders.length}
                   </span>
                 </div>
-                <button
+                <Button
                   type="button"
                   className="btn btn-secondary btn-sm orders-drawer-close"
                   aria-label="Cerrar panel de órdenes"
-                  onClick={() => onOrdersDrawerOpenChange?.(false)}
+                  onPress={() => onOrdersDrawerOpenChange?.(false)}
                 >
                   <X size={18} aria-hidden="true" />
-                </button>
+                </Button>
               </div>
               <div className="orders-drawer-body">
                 <OrderList {...orderListProps} embedded />

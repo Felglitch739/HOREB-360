@@ -1,3 +1,4 @@
+import { closingRecord } from '../_shared/closingRecord.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import { z } from 'npm:zod@4.1.13';
 import { runNightClosingForBranch } from '../../../src/domain/reconciliation.ts';
@@ -22,12 +23,9 @@ const url = Deno.env.get('SUPABASE_URL')!;
 const cronSecret = Deno.env.get('HOREB_NIGHT_CLOSING_SECRET');
 const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-const bodySchema = z.object({
-  branch: z.enum(['lomas', 'trevino', 'sucursal-3']).optional(),
-  closingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  enforce2300Rule: z.boolean().optional(),
-  nowOverride: z.string().datetime().optional(),
-}).optional();
+const bodySchema = z.strictObject({
+  branch: z.enum(['lomas', 'trevino']).optional(),
+});
 
 function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers });
@@ -60,10 +58,10 @@ Deno.serve(async (request) => {
     if (memErr || !memberships?.length) {
       return reply({ error: 'Solo Supervisión o el programador 23:00 pueden ejecutar este cierre.' }, 403);
     }
-    allowedBranches = memberships.map((m) => m.branch_id as BranchId);
+    allowedBranches = allowedBranches.filter((branchId) => memberships.some((m) => m.branch_id === branchId));
   }
 
-  let parsedBody: z.infer<typeof bodySchema> = undefined;
+  let parsedBody: z.infer<typeof bodySchema> | undefined;
   const raw = await request.text();
   if (raw.trim()) {
     try {
@@ -79,6 +77,8 @@ Deno.serve(async (request) => {
   const targetBranches = parsedBody?.branch
     ? allowedBranches.filter((b) => b === parsedBody!.branch)
     : allowedBranches;
+
+  if (targetBranches.length === 0) return reply({ error: 'Sucursal no autorizada.' }, 403);
 
   const results: Array<{ branchId: BranchId; status: 'created' | 'already_executed' | 'skipped' | 'error'; report?: unknown; error?: string }> = [];
 
@@ -97,9 +97,7 @@ Deno.serve(async (request) => {
     const combined = combineBranches([row], { nightClosings: closings });
 
     const outcome = runNightClosingForBranch(combined, branchId, {
-      closingDate: parsedBody?.closingDate,
-      now: parsedBody?.nowOverride,
-      enforce2300Rule: parsedBody?.enforce2300Rule ?? !parsedBody?.closingDate,
+      enforce2300Rule: true,
       actorLabel,
     });
 
@@ -115,54 +113,28 @@ Deno.serve(async (request) => {
 
     const { nightClosings: _nc, customers: _c, loyaltyEvents: _l, raffleTickets: _rt, raffleDraws: _rd, ...branchOnlyState } = outcome.state;
 
-    if (actorId) {
-      const { error: commitErr } = await admin.rpc('horeb_commit_operation', {
-        p_branch_id: branchId,
-        p_expected_version: row.version,
-        p_state: branchOnlyState,
-        p_operation_id: crypto.randomUUID(),
-        p_actor_id: actorId,
-        p_action: 'runNightClosing',
-      }).maybeSingle();
-      if (commitErr) {
-        results.push({ branchId, status: 'error', error: 'Conflicto de versión al guardar cierre.' });
-        continue;
-      }
-    } else {
-      await admin
-        .from('horeb_branch_state')
-        .update({ state: branchOnlyState, version: row.version + 1, updated_at: new Date().toISOString() })
-        .eq('branch_id', branchId)
-        .eq('version', row.version);
-    }
-
     const r = outcome.data;
-    await admin.from('horeb_night_closings').upsert(
-      {
-        id: r.id,
-        branch_id: r.branchId,
-        closing_date: r.closingDate,
-        shift_id: r.shiftId,
-        shift_number: r.shiftNumber,
-        was_auto_closed: r.wasAutoClosed,
-        expected_cash_cents: r.expectedCashCents,
-        counted_cash_cents: r.countedCashCents,
-        confirmed_card_cents: r.confirmedCardCents,
-        confirmed_transfer_cents: r.confirmedTransferCents,
-        pending_transfer_cents: r.pendingTransferCents,
-        pending_balance_cents: r.pendingBalanceCents,
-        pending_delivery_count: r.pendingDeliveryCount,
-        pending_delivery_amount_cents: r.pendingDeliveryAmountCents,
-        total_confirmed_cents: r.totalConfirmedCents,
-        report_text: r.reportText,
-        executed_at: r.executedAt,
-        executed_by: r.executedBy,
+    const { data, error } = await admin.rpc('horeb_commit_operation_with_records', {
+      p_branch_id: branchId,
+      p_expected_version: row.version,
+      p_state: branchOnlyState,
+      p_operation_id: crypto.randomUUID(),
+      p_actor_id: actorId,
+      p_action: 'runNightClosing',
+      p_records: {
+        nightClosings: [closingRecord(r)],
+        audit: { actorLabel, category: 'cierre_nocturno', summary: 'Cierre nocturno 23:00' },
       },
-      { onConflict: 'branch_id,closing_date', ignoreDuplicates: true },
-    );
+      p_result: {},
+    }).maybeSingle();
+    if (error || !data) {
+      results.push({ branchId, status: 'error', error: 'No se guardó el cierre. Actualiza y vuelve a intentar.' });
+      continue;
+    }
 
     results.push({ branchId, status: 'created', report: r });
   }
 
-  return reply({ ok: true, results });
+  const ok = results.every((result) => result.status !== 'error');
+  return reply({ ok, results }, ok ? 200 : 503);
 });

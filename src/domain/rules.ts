@@ -640,8 +640,8 @@ export function getShiftMetrics(state: DemoState, shiftId: string): ShiftClosing
   if (!shift) {
     return {
       expectedCashCents: 0,
-      countedCashCents: 0,
-      differenceCents: 0,
+      countedCashCents: null,
+      differenceCents: null,
       confirmedCardCents: 0,
       confirmedTransferCents: 0,
       pendingBalanceCents: 0,
@@ -650,7 +650,12 @@ export function getShiftMetrics(state: DemoState, shiftId: string): ShiftClosing
   }
 
   if (shift.status === 'cerrado' && shift.closingSummary) {
-    return shift.closingSummary;
+    const closedWithoutCount = state.nightClosings?.some(
+      (report) => report.branchId === shift.branchId && report.shiftId === shift.id && report.wasAutoClosed,
+    );
+    return closedWithoutCount
+      ? { ...shift.closingSummary, countedCashCents: null, differenceCents: null }
+      : shift.closingSummary;
   }
 
   const confirmedInShift = state.paymentLines.filter(
@@ -681,8 +686,8 @@ export function getShiftMetrics(state: DemoState, shiftId: string): ShiftClosing
 
   return {
     expectedCashCents,
-    countedCashCents: expectedCashCents,
-    differenceCents: 0,
+    countedCashCents: null,
+    differenceCents: null,
     confirmedCardCents,
     confirmedTransferCents,
     pendingBalanceCents,
@@ -1166,6 +1171,12 @@ export function confirmPaymentLine(
   }
 
   const cleanRef = details.reference?.trim().slice(0, 60) || line.reference || null;
+  if (line.method === 'transferencia' && cleanRef && state.paymentLines.some((payment) =>
+    payment.id !== line.id && payment.method === 'transferencia' && payment.status === 'confirmado' &&
+    payment.reference?.trim().toUpperCase() === cleanRef.trim().toUpperCase(),
+  )) {
+    return { ok: false, error: 'Esta referencia ya está registrada en una transferencia confirmada.' };
+  }
   const actorLabel = details.actorLabel?.trim() || 'Personal en turno';
 
   const updated: PaymentLine = {
@@ -2165,7 +2176,7 @@ export function reprintTicket(
 export function closeShift(
   state: DemoState,
   branchId: BranchId,
-  countedCashCents: number,
+  countedCashCents: number | null,
   now = new Date().toISOString(),
 ): DomainResult<Shift> {
   const openShift = getOpenShift(state, branchId);
@@ -2175,7 +2186,7 @@ export function closeShift(
       error: `No hay turno abierto en ${getBranchInfo(branchId).name}.`,
     };
   }
-  if (!Number.isSafeInteger(countedCashCents) || countedCashCents < 0) {
+  if (countedCashCents !== null && (!Number.isSafeInteger(countedCashCents) || countedCashCents < 0)) {
     return { ok: false, error: 'El efectivo contado debe ser un monto válido en centavos.' };
   }
 
@@ -2183,7 +2194,7 @@ export function closeShift(
   const closingSummary: ShiftClosingSummary = {
     ...metrics,
     countedCashCents,
-    differenceCents: countedCashCents - metrics.expectedCashCents,
+    differenceCents: countedCashCents === null ? null : countedCashCents - metrics.expectedCashCents,
   };
 
   const closed: Shift = {
@@ -2276,13 +2287,13 @@ export const EXPENSE_CATEGORIES: Array<{
   label: string;
   defaultUnit: string;
 }> = [
-  { id: 'insumos', label: 'Insumos (jabón, suavizante, bolsas)', defaultUnit: 'garrafa' },
-  { id: 'renta', label: 'Renta de local', defaultUnit: 'mes' },
-  { id: 'luz', label: 'Electricidad (CFE)', defaultUnit: 'recibo' },
-  { id: 'agua', label: 'Agua potable', defaultUnit: 'recibo' },
-  { id: 'gas', label: 'Gas / Caldera', defaultUnit: 'carga' },
-  { id: 'sueldos', label: 'Sueldos y nómina', defaultUnit: 'nómina' },
-  { id: 'mantenimiento', label: 'Mantenimiento y refacciones', defaultUnit: 'servicio' },
+  { id: 'insumos', label: 'Insumos', defaultUnit: 'garrafa' },
+  { id: 'renta', label: 'Renta', defaultUnit: 'mes' },
+  { id: 'luz', label: 'Electricidad', defaultUnit: 'recibo' },
+  { id: 'agua', label: 'Agua', defaultUnit: 'recibo' },
+  { id: 'gas', label: 'Gas', defaultUnit: 'carga' },
+  { id: 'sueldos', label: 'Nómina', defaultUnit: 'nómina' },
+  { id: 'mantenimiento', label: 'Mantenimiento', defaultUnit: 'servicio' },
 ];
 
 export const DEFAULT_SUPPLY_ITEMS: Array<{

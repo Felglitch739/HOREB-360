@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Download, FileSpreadsheet, Sparkles, Ticket } from 'lucide-react';
+import { Award, Download, FileSpreadsheet, Ticket } from 'lucide-react';
 import {
   exportAdminConsolidatedToExcel,
   exportOrdersToExcel,
@@ -378,13 +378,13 @@ export function AdminView({
           <h2 className="card-title">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <Ticket size={18} aria-hidden="true" />
-              Rifa anual (23 dic) y boletos elegibles · {raffleYear}
+              Rifa del 23 de diciembre · {raffleYear}
             </span>
-            <span className="badge badge-info">{eligibleTickets.length} boletos reales</span>
+            <span className="badge badge-info">{eligibleTickets.length} {eligibleTickets.length === 1 ? 'boleto' : 'boletos'}</span>
           </h2>
 
           <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
-            Participan boletos generados por combos gratis completados en el año calendario. Supervisión ejecuta el sorteo manual y conserva el historial completo.
+            Participan los boletos emitidos al completar combos gratis durante el año.
           </p>
 
           {raffleFeedback && (
@@ -420,7 +420,7 @@ export function AdminView({
               className="btn btn-primary"
               disabled={drawing || eligibleTickets.length === 0}
             >
-              <Sparkles size={16} />
+              <Award size={16} aria-hidden="true" />
               {drawing ? 'Sorteando…' : 'Realizar sorteo real'}
             </button>
             <button
@@ -429,7 +429,7 @@ export function AdminView({
               onClick={handleSimulateDemoDraw}
             >
               <Ticket size={16} />
-              Simular sorteo demo
+              Simular sorteo
             </button>
           </form>
 
@@ -488,7 +488,7 @@ export function AdminView({
           <strong style={{ display: 'block', marginBottom: 8 }}>Boletos elegibles activos</strong>
           {eligibleTickets.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
-              No hay boletos reales emitidos aún para {raffleYear}. Se generan cuando un cliente completa su combo gratis tras 10 combos pagados. Usa "Simular sorteo demo" arriba para demostrar el flujo sin tocar datos reales.
+              Aún no hay boletos para {raffleYear}.
             </p>
           ) : (
             <div className="table-wrap stacked-table">

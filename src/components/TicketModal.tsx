@@ -1,3 +1,5 @@
+import { Button } from '@heroui/react/button';
+import { Input } from '@heroui/react/input';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, Printer, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { formatMxn, formatMxnCurrency } from '../domain/money';
@@ -118,22 +120,22 @@ export function TicketModal({
       <div className="modal-card">
         <div className="card-title">
           <span id="ticket-modal-title">Comprobante · {order.folio}</span>
-          <button
+          <Button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={onClose}
+            onPress={onClose}
             aria-label="Cerrar ticket"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         <div className="ticket-customize-wrap">
-          <button
+          <Button
             type="button"
             className="ticket-customize-toggle"
             aria-expanded={showCustomize}
-            onClick={() => setShowCustomize((open) => !open)}
+            onPress={() => setShowCustomize((open) => !open)}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
               <SlidersHorizontal size={15} aria-hidden="true" />
@@ -144,35 +146,35 @@ export function TicketModal({
               aria-hidden="true"
               style={{ transform: showCustomize ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s ease' }}
             />
-          </button>
+          </Button>
 
           {showCustomize && (
             <div className="ticket-customize">
               <div className="field">
                 <label>Tamaño de papel térmico</label>
                 <div className="ticket-width-group">
-                  <button
+                  <Button
                     type="button"
                     className={`seg-btn ${paperWidth === '80mm' ? 'active' : ''}`}
                     style={{ minHeight: 44, fontSize: '0.84rem' }}
-                    onClick={() => setPaperWidth('80mm')}
+                    onPress={() => setPaperWidth('80mm')}
                   >
                     80 mm (Estándar)
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     className={`seg-btn ${paperWidth === '58mm' ? 'active' : ''}`}
                     style={{ minHeight: 44, fontSize: '0.84rem' }}
-                    onClick={() => setPaperWidth('58mm')}
+                    onPress={() => setPaperWidth('58mm')}
                   >
                     58 mm (Compacto)
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div className="field">
                 <label htmlFor="ticket-care-note">Nota / indicaciones de prenda</label>
-                <input
+                <Input
                   id="ticket-care-note"
                   className="input"
                   value={careNote}
@@ -187,14 +189,14 @@ export function TicketModal({
                       .map((item) => item.trim())
                       .includes(note);
                     return (
-                      <button
+                      <Button
                         key={note}
                         type="button"
                         className={`combo-preset-chip ${active ? 'active' : ''}`}
-                        onClick={() => toggleQuickNote(note)}
+                        onPress={() => toggleQuickNote(note)}
                       >
                         {note}
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -202,7 +204,7 @@ export function TicketModal({
 
               <div className="field">
                 <label htmlFor="ticket-footer-msg">Mensaje al pie</label>
-                <input
+                <Input
                   id="ticket-footer-msg"
                   className="input"
                   value={footerMessage}
@@ -342,76 +344,76 @@ export function TicketModal({
           {error && <p className="alert alert-error" role="alert" style={{ width: '100%' }}>{error}</p>}
           {ticket.status === 'no_emitido' && (
             <div style={{ width: '100%', display: 'grid', gap: 8 }}>
-              <button
+              <Button
                 type="button"
                 className="btn btn-primary btn-full"
-                disabled={busy}
-                onClick={() => void issue(false)}
+                isDisabled={busy}
+                onPress={() => void issue(false)}
               >
                 <Printer size={18} />
                 Emitir ticket
-              </button>
+              </Button>
               {import.meta.env.DEV && (
-                <button
+                <Button
                   type="button"
                   className="ticket-fallback-link"
-                  disabled={busy}
-                  onClick={() => void issue(true)}
+                  isDisabled={busy}
+                  onPress={() => void issue(true)}
                 >
                   Simular falla de impresora (entorno de prueba)
-                </button>
+                </Button>
               )}
             </div>
           )}
 
           {ticket.status === 'fallo' && (
-            <button
+            <Button
               type="button"
               className="btn btn-primary btn-full"
-              disabled={busy}
-              onClick={() => void issue(false)}
+              isDisabled={busy}
+              onPress={() => void issue(false)}
             >
               <RefreshCw size={18} />
               Reintentar mismo ticket ({order.folio})
-            </button>
+            </Button>
           )}
 
           {ticket.status === 'emitido' && (
             <>
               {justIssued ? (
-                <button
+                <Button
                   type="button"
                   className="btn btn-primary"
                   style={{ flex: '1 1 160px' }}
-                  onClick={() => window.print()}
+                  onPress={() => window.print()}
                 >
                   <Printer size={18} />
                   Imprimir ({paperWidth})
-                </button>
+                </Button>
               ) : canReprint ? (
-                <button
+                <Button
                   type="button"
                   className="btn btn-primary"
                   style={{ flex: '1 1 160px' }}
-                  disabled={busy}
-                  onClick={() => void handleReprint()}
+                  isDisabled={busy}
+                  onPress={() => void handleReprint()}
                 >
                   <Printer size={18} />
                   Reimprimir comprobante ({paperWidth})
-                </button>
+                </Button>
               ) : (
                 <div className="alert alert-info" style={{ width: '100%', marginBottom: 4 }}>
-                  Solo lectura: la reimpresión de comprobantes emitidos requiere permiso de Supervisión.
+                  Pide a Supervisión que autorice la reimpresión.
                 </div>
               )}
-              <button
+              <Button
                 type="button"
                 className="btn btn-secondary"
                 style={{ flex: '1 1 120px' }}
-                onClick={onClose}
+                onPress={onClose}
               >
                 Listo
-              </button>
+              </Button>
             </>
           )}
         </div>
