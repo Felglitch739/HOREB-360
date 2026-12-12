@@ -61,7 +61,6 @@ const LiveRaffle = lazy(() => import('./components/RafflesView').then((module) =
 const raffleQuery = new URLSearchParams(window.location.search);
 const liveYear = Number(raffleQuery.get('sorteo'));
 const practiceRequested = raffleQuery.get('practica') === '1';
-const practiceDraw = import.meta.env.DEV && practiceRequested;
 
 const url = import.meta.env.VITE_SUPABASE_URL || 'https://mekjctargwhadpyezqjc.supabase.co';
 const key =
@@ -94,6 +93,7 @@ export interface SharedWorkspace {
   syncRejections?: OfflineRejectedItem[];
   legacyOfflineEdits?: string;
   isPracticeMode?: boolean;
+  ownerExamples?: { open: () => void; remove: () => Promise<boolean> };
   startPractice?: () => void;
   exitPractice?: () => void;
   resetPractice?: () => void;
@@ -110,7 +110,7 @@ export interface SharedWorkspace {
 
 export function Root() {
   const { theme, setTheme } = useBrandTheme();
-  const [ownerId, setOwnerId] = useState<string>();
+  const [owner, setOwner] = useState<{ id: string; examplesRemoved: boolean }>();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [rows, setRows] = useState<BranchRow[] | null>(null);
@@ -411,14 +411,25 @@ export function Root() {
 
     void reload();
     let current = true;
-    void client.from('horeb_owner').select('user_id').eq('user_id', userId).maybeSingle()
-      .then(({ data }) => {
-        if (current) setOwnerId(data?.user_id);
-      });
-    const interval = window.setInterval(() => refreshWorkspace(userId), 8000);
+    async function refreshOwner() {
+      const { data, error: failure } = await client.from('horeb_owner')
+        .select('user_id,examples_removed_at').eq('user_id', userId!).maybeSingle();
+      if (!current || failure) return;
+      setOwner((previous) => data ? {
+        id: data.user_id,
+        examplesRemoved: data.examples_removed_at !== null ||
+          (previous?.id === data.user_id && previous?.examplesRemoved === true),
+      } : undefined);
+    }
+
+    void refreshOwner();
+    const interval = window.setInterval(() => {
+      refreshWorkspace(userId);
+      void refreshOwner();
+    }, 8000);
     return () => {
       current = false;
-      setOwnerId(undefined);
+      setOwner(undefined);
       window.clearInterval(interval);
     };
   }, [reload, session?.user.id]);
@@ -575,8 +586,10 @@ export function Root() {
     }
   }
 
+  const showOwnerExamples = owner?.id === session?.user.id && owner?.examplesRemoved === false;
+
   function startPractice() {
-    if (!import.meta.env.DEV) return;
+    if (!import.meta.env.DEV && !showOwnerExamples) return;
     setPracticeState((prev) => prev ?? createTrainingSandboxState());
     setPracticeMode(true);
   }
@@ -595,7 +608,7 @@ export function Root() {
   }
 
   async function updatePassword(newPassword: string): Promise<{ ok: boolean; error?: string }> {
-    if (practiceMode) {
+    if ((import.meta.env.DEV || showOwnerExamples) && practiceMode) {
       return { ok: false, error: 'Sal del Modo Práctica para cambiar tu contraseña real.' };
     }
     if (newPassword.length < 8) {
@@ -610,15 +623,6 @@ export function Root() {
     } catch {
       return { ok: false, error: 'Error de conexión al actualizar la contraseña.' };
     }
-  }
-
-  if (practiceRequested && !import.meta.env.DEV) {
-    return (
-      <main className="auth-panel">
-        <p>Este enlace de práctica ya no está disponible.</p>
-        <a className="btn btn-primary" href={window.location.pathname}>Volver a HOREB 360</a>
-      </main>
-    );
   }
 
   if (session && rows?.length && memberships.length > 0) {
@@ -637,7 +641,7 @@ export function Root() {
           )
         : { combinedState: combineBranches(rows, globalRecords) };
 
-    const activePractice = import.meta.env.DEV && practiceMode && practiceState !== null;
+    const activePractice = (import.meta.env.DEV || showOwnerExamples) && practiceMode && practiceState !== null;
 
     const executePractice: SharedWorkspace['execute'] = async (branch, operation) => {
       const current = practiceState ?? createTrainingSandboxState();
@@ -665,6 +669,16 @@ export function Root() {
         ? readLegacyOfflineEdits(session.user.id) ?? undefined
         : undefined,
       isPracticeMode: activePractice,
+      ownerExamples: showOwnerExamples ? {
+        open: startPractice,
+        remove: async () => {
+          const { error: failure } = await client.rpc('horeb_remove_owner_examples');
+          if (failure) return false;
+          setOwner({ id: session.user.id, examplesRemoved: true });
+          exitPractice();
+          return true;
+        },
+      } : undefined,
       startPractice,
       exitPractice,
       resetPractice,
@@ -680,6 +694,15 @@ export function Root() {
       if (!hasSupervisorRole) {
         return <main className="auth-panel"><p>Solo Dirección puede abrir el sorteo.</p></main>;
       }
+      if (practiceRequested && !import.meta.env.DEV && !showOwnerExamples) {
+        return (
+          <main className="auth-panel">
+            <p>Este enlace de ejemplo ya no está disponible.</p>
+            <a className="btn btn-primary" href={window.location.pathname}>Volver a HOREB 360</a>
+          </main>
+        );
+      }
+      const practiceDraw = practiceRequested;
       const raffleState = practiceDraw ? practiceState ?? createTrainingSandboxState() : effective.combinedState;
       const tickets = getEligibleRaffleTickets(raffleState, liveYear).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       const supervisorBranch = BRANCHES.find((branch) => roles[branch.id] === 'supervisor');
@@ -718,7 +741,7 @@ export function Root() {
           <AdminPortal
             shared={sharedProps}
             sharedNotice={error}
-            staffPanel={ownerId === session.user.id && !activePractice
+            staffPanel={owner?.id === session.user.id && !activePractice
               ? <StaffPanel client={client} />
               : undefined}
             theme={theme}

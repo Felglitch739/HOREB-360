@@ -348,18 +348,18 @@ export function App({
           {shared.isPracticeMode && (
             <div className="practice-mode-banner" role="status">
               <div className="practice-mode-copy">
-                <strong>Modo Práctica</strong>
+                <strong>{import.meta.env.DEV ? 'Modo Práctica' : 'Vista de ejemplo'}</strong>
                 <span>Los cambios se descartan al salir.</span>
               </div>
               <div className="practice-mode-actions">
-                {shared.resetPractice && (
+                {import.meta.env.DEV && shared.resetPractice && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={shared.resetPractice}>
                     <RotateCcw size={14} aria-hidden="true" /> Reiniciar práctica
                   </button>
                 )}
                 {shared.exitPractice && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={shared.exitPractice}>
-                    Salir de práctica
+                    {import.meta.env.DEV ? 'Salir de práctica' : 'Volver a datos reales'}
                   </button>
                 )}
               </div>

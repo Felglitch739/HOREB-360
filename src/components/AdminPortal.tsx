@@ -372,21 +372,32 @@ export function AdminPortal({
 
       <div className="workspace admin-workspace">
         <main id="contenido-principal" ref={mainContent} tabIndex={-1} className="main-content admin-main" data-workspace-tab={activeTab}>
+          {activeTab === 'resumen' && shared.ownerExamples && !shared.isPracticeMode && (
+            <div className="practice-mode-banner">
+              <div className="practice-mode-copy">
+                <strong>Vista de ejemplo</strong>
+                <span>Explora órdenes, ventas y equipos ficticios.</span>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={shared.ownerExamples.open}>
+                Ver datos de ejemplo
+              </button>
+            </div>
+          )}
           {shared.isPracticeMode && (
             <div className="practice-mode-banner" role="status">
               <div className="practice-mode-copy">
-                <strong>Modo Práctica</strong>
+                <strong>{import.meta.env.DEV ? 'Modo Práctica' : 'Vista de ejemplo'}</strong>
                 <span>Los cambios se descartan al salir.</span>
               </div>
               <div className="practice-mode-actions">
-                {shared.resetPractice && (
+                {import.meta.env.DEV && shared.resetPractice && (
                   <button type="button" className="btn btn-secondary btn-sm" onClick={shared.resetPractice}>
                     <RotateCcw size={14} aria-hidden="true" /> Reiniciar práctica
                   </button>
                 )}
                 {shared.exitPractice && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={shared.exitPractice}>
-                    Salir de práctica
+                    {import.meta.env.DEV ? 'Salir de práctica' : 'Volver a datos reales'}
                   </button>
                 )}
               </div>
@@ -1109,6 +1120,7 @@ export function AdminPortal({
                     run(branch, { action: 'updateSettings', settings })
                   }
                   onStartTour={() => setTourOpen(true)}
+                  ownerExamples={shared.ownerExamples}
                   onReload={shared.reload}
                   onSignOut={shared.signOut}
                   onUpdatePassword={shared.updatePassword}

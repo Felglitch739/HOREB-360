@@ -38,6 +38,7 @@ interface AjustesViewProps {
     patch: Partial<BranchSettings>,
   ) => Promise<{ ok: boolean; error?: string }>;
   onStartTour: () => void;
+  ownerExamples?: SharedWorkspace['ownerExamples'];
   onReload: SharedWorkspace['reload'];
   onSignOut: () => void;
   onUpdatePassword?: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
@@ -61,11 +62,24 @@ export function AjustesView({
   onSetTheme,
   onSaveSettings,
   onStartTour,
+  ownerExamples,
   onReload,
   onSignOut,
   onUpdatePassword,
   modeSwitcher,
 }: AjustesViewProps) {
+  const [exampleRemoval, setExampleRemoval] = useState<'idle' | 'saving' | 'error' | 'done'>('idle');
+
+  async function removeExamples() {
+    if (!ownerExamples || !window.confirm('¿Quitar la vista de ejemplo de esta cuenta? Esta opción desaparecerá en todos tus dispositivos.')) return;
+    setExampleRemoval('saving');
+    try {
+      setExampleRemoval(await ownerExamples.remove() ? 'done' : 'error');
+    } catch {
+      setExampleRemoval('error');
+    }
+  }
+
   const isSupervisor = role === 'supervisor';
 
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>(() =>
@@ -649,6 +663,14 @@ export function AjustesView({
                 <RefreshCw size={16} aria-hidden="true" />
                 {reloading ? 'Actualizando…' : 'Actualizar datos'}
               </button>
+              {ownerExamples && (
+                <button type="button" className="btn btn-secondary" onClick={() => void removeExamples()}
+                  disabled={!isOnline || exampleRemoval === 'saving'}>
+                  {exampleRemoval === 'saving' ? 'Quitando ejemplos…' : 'Quitar datos de ejemplo'}
+                </button>
+              )}
+              {exampleRemoval === 'done' && <p role="status">Vista de ejemplo retirada.</p>}
+              {exampleRemoval === 'error' && <p role="alert">No se pudo retirar la vista. Vuelve a intentar.</p>}
               <button type="button" className="btn btn-danger" onClick={onSignOut}>
                 <LogOut size={16} aria-hidden="true" />
                 Cerrar sesión
