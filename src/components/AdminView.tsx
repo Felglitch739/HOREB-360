@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Download, FileSpreadsheet, Ticket } from 'lucide-react';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import {
   exportAdminConsolidatedToExcel,
   exportOrdersToExcel,
@@ -7,12 +7,10 @@ import {
 import { formatMxn, formatMxnCurrency } from '../domain/money';
 import {
   getBranchDisplayName,
-  getEligibleRaffleTickets,
   getOpenShift,
   getOrderPendingCents,
 } from '../domain/rules';
-import type { BranchRole } from '../domain/sharedState';
-import type { BranchId, DemoState, RaffleDraw } from '../domain/types';
+import type { BranchId, DemoState } from '../domain/types';
 
 type ReportDatePreset = 'todo' | 'hoy' | '7dias' | 'mes' | 'rango';
 type ReportServiceFilter = 'todos' | 'autoservicio' | 'encargo';
@@ -21,12 +19,6 @@ interface AdminViewProps {
   state: DemoState;
   branches: BranchId[];
   activeBranchId: BranchId;
-  role: BranchRole;
-  section?: 'all' | 'finanzas' | 'rifa';
-  onRunRaffleDraw: (
-    branchId: BranchId,
-    options: { year?: number; notes?: string },
-  ) => Promise<{ ok: boolean; error?: string }>;
 }
 
 function matchesReportDate(
@@ -63,23 +55,11 @@ export function AdminView({
   state,
   branches,
   activeBranchId,
-  role,
-  section = 'all',
-  onRunRaffleDraw,
 }: AdminViewProps) {
-  const isSupervisor = role === 'supervisor';
-  const currentYear = new Date().getFullYear();
-
   const [datePreset, setDatePreset] = useState<ReportDatePreset>('todo');
   const [serviceFilter, setServiceFilter] = useState<ReportServiceFilter>('todos');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
-
-  const [raffleYear, setRaffleYear] = useState(currentYear);
-  const [drawNotes, setDrawNotes] = useState('');
-  const [drawing, setDrawing] = useState(false);
-  const [demoDraw, setDemoDraw] = useState<RaffleDraw | null>(null);
-  const [raffleFeedback, setRaffleFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   const filteredOrders = state.orders.filter((order) => {
     if (!branches.includes(order.branchId)) return false;
@@ -131,8 +111,6 @@ export function AdminView({
     },
   );
 
-  const eligibleTickets = getEligibleRaffleTickets(state, raffleYear);
-  const draws = (state.raffleDraws ?? []).filter((d) => d.year === raffleYear);
   const hasFilters = datePreset !== 'todo' || serviceFilter !== 'todos';
 
   function exportReport() {
@@ -151,55 +129,8 @@ export function AdminView({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  async function handleRunDraw(event: React.FormEvent) {
-    event.preventDefault();
-    if (!isSupervisor || drawing) return;
-    setDrawing(true);
-    setRaffleFeedback(null);
-    try {
-      const res = await onRunRaffleDraw(activeBranchId, {
-        year: raffleYear,
-        notes: drawNotes,
-      });
-      if (!res.ok) {
-        setRaffleFeedback({ type: 'error', text: res.error ?? 'No se pudo ejecutar el sorteo.' });
-        return;
-      }
-      setDrawNotes('');
-      setRaffleFeedback({ type: 'success', text: `Sorteo ${raffleYear} ejecutado y registrado en historial.` });
-    } finally {
-      setDrawing(false);
-    }
-  }
-
-  function handleSimulateDemoDraw() {
-    const demoPool = [
-      { code: `DEMO-${raffleYear}-001`, name: 'María Fernanda López (Demo)', phone: '8681234567' },
-      { code: `DEMO-${raffleYear}-002`, name: 'Carlos Eduardo Garza (Demo)', phone: '8689876543' },
-      { code: `DEMO-${raffleYear}-003`, name: 'Lucía Vargas (Demo)', phone: '8682114455' },
-    ];
-    const picked = demoPool[Math.floor(Math.random() * demoPool.length)];
-    setDemoDraw({
-      id: `demo-draw-${Date.now()}`,
-      year: raffleYear,
-      drawnAt: new Date().toISOString(),
-      drawnBy: 'Simulación Demo (no guardado)',
-      winnerTicketId: 'demo-ticket',
-      winnerTicketCode: picked.code,
-      winnerCustomerId: 'demo-cust',
-      winnerCustomerName: picked.name,
-      winnerCustomerPhone: picked.phone,
-      eligibleTicketsCount: demoPool.length,
-      notes: drawNotes.trim() || 'Simulación demostrativa 23 de diciembre (no altera la base de datos)',
-    });
-  }
-
-  const showFinanzas = section === 'all' || section === 'finanzas';
-  const showRifa = (section === 'all' || section === 'rifa') && isSupervisor;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }} data-tour="admin-panel">
-      {showFinanzas && (
         <section className="card">
           <h2 className="card-title">
             <span>
@@ -371,155 +302,6 @@ export function AdminView({
             </table>
           </div>
         </section>
-      )}
-
-      {showRifa && (
-        <section className="card">
-          <h2 className="card-title">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <Ticket size={18} aria-hidden="true" />
-              Rifa del 23 de diciembre · {raffleYear}
-            </span>
-            <span className="badge badge-info">{eligibleTickets.length} {eligibleTickets.length === 1 ? 'boleto' : 'boletos'}</span>
-          </h2>
-
-          <p className="muted" style={{ marginTop: 0, fontSize: '0.88rem' }}>
-            Participan los boletos emitidos al completar combos gratis durante el año.
-          </p>
-
-          {raffleFeedback && (
-            <div className={`alert alert-${raffleFeedback.type}`} role={raffleFeedback.type === 'error' ? 'alert' : 'status'}>
-              {raffleFeedback.text}
-            </div>
-          )}
-
-          <form className="cash-controls" onSubmit={handleRunDraw} style={{ marginBottom: 14 }}>
-            <label className="field" style={{ maxWidth: 110 }}>
-              Año
-              <input
-                className="input"
-                type="number"
-                min={2025}
-                max={2100}
-                value={raffleYear}
-                onChange={(e) => setRaffleYear(Number(e.target.value) || currentYear)}
-              />
-            </label>
-            <label className="field">
-              Nota / premio del sorteo (opcional)
-              <input
-                className="input"
-                placeholder="Ej. Rifa 23 de diciembre · Premio principal"
-                value={drawNotes}
-                onChange={(e) => setDrawNotes(e.target.value)}
-                maxLength={140}
-              />
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={drawing || eligibleTickets.length === 0}
-            >
-              <Award size={16} aria-hidden="true" />
-              {drawing ? 'Sorteando…' : 'Realizar sorteo real'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleSimulateDemoDraw}
-            >
-              <Ticket size={16} />
-              Simular sorteo
-            </button>
-          </form>
-
-          {demoDraw && (
-            <div style={{ marginBottom: 16 }}>
-              <div className="raffle-winner-card" style={{ borderColor: 'var(--warning-border)', background: 'var(--warning-soft)' }}>
-                <div>
-                  <span className="badge badge-warning">
-                    <Award size={13} /> DEMO · Ganador simulado {demoDraw.winnerTicketCode}
-                  </span>
-                  <strong style={{ display: 'block', marginTop: 4 }}>
-                    {demoDraw.winnerCustomerName} ({demoDraw.winnerCustomerPhone})
-                  </strong>
-                  {demoDraw.notes && <small style={{ display: 'block' }}>{demoDraw.notes}</small>}
-                </div>
-                <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
-                  <small className="muted">Simulación local · No guardada en BD</small>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setDemoDraw(null)}
-                  >
-                    Cerrar demo
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {draws.length > 0 && (
-            <div style={{ marginBottom: 16 }}>
-              <strong style={{ display: 'block', marginBottom: 8 }}>Historial de sorteos ({raffleYear})</strong>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {draws.map((draw) => (
-                  <div key={draw.id} className="raffle-winner-card">
-                    <div>
-                      <span className="badge badge-success">
-                        <Award size={13} /> Ganador {draw.winnerTicketCode}
-                      </span>
-                      <strong style={{ display: 'block', marginTop: 4 }}>
-                        {draw.winnerCustomerName} ({draw.winnerCustomerPhone})
-                      </strong>
-                      {draw.notes && <small style={{ display: 'block' }}>{draw.notes}</small>}
-                    </div>
-                    <small className="muted" style={{ textAlign: 'right' }}>
-                      {new Date(draw.drawnAt).toLocaleString('es-MX')}
-                      <br />
-                      Por {draw.drawnBy} · {draw.eligibleTicketsCount} boleto(s)
-                    </small>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <strong style={{ display: 'block', marginBottom: 8 }}>Boletos elegibles activos</strong>
-          {eligibleTickets.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>
-              Aún no hay boletos para {raffleYear}.
-            </p>
-          ) : (
-            <div className="table-wrap stacked-table">
-              <table role="table">
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th role="columnheader">Boleto</th>
-                    <th role="columnheader">Cliente</th>
-                    <th role="columnheader">Teléfono</th>
-                    <th role="columnheader">Sucursal</th>
-                    <th role="columnheader">Folio origen</th>
-                    <th role="columnheader">Emitido</th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {eligibleTickets.map((ticket) => (
-                    <tr role="row" key={ticket.id}>
-                      <td role="cell" data-row-heading><strong>{ticket.ticketCode}</strong></td>
-                      <td role="cell" data-label="Cliente">{ticket.customerName}</td>
-                      <td role="cell" data-label="Teléfono">{ticket.customerPhone}</td>
-                      <td role="cell" data-label="Sucursal">{getBranchDisplayName(state, ticket.branchId)}</td>
-                      <td role="cell" data-label="Folio origen">{ticket.orderFolio}</td>
-                      <td role="cell" data-label="Emitido">{new Date(ticket.issuedAt).toLocaleDateString('es-MX')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
     </div>
   );
 }

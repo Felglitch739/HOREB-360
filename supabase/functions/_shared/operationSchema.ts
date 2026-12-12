@@ -90,7 +90,6 @@ export const operationSchema = z.discriminatedUnion('action', [
     action: z.literal('runRaffleDraw'),
     year: z.number().int().min(2025).max(2100).optional(),
     notes: z.string().trim().max(140).optional(),
-    winnerTicketId: id.optional(),
   }),
   z.object({ action: z.literal('seedSampleCustomers') }),
   z.object({

@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Settings,
   Store,
+  Ticket,
   Users,
   UserCog,
   Wallet,
@@ -56,6 +57,7 @@ import { AdminFloorPlan } from './AdminFloorPlan';
 import { OrderCard } from './OrderCard';
 import { OrderStageBadge } from './OrderStageBadge';
 
+const RafflesView = lazy(() => import('./RafflesView').then((m) => ({ default: m.RafflesView })));
 const AdminView = lazy(() => import('./AdminView').then((m) => ({ default: m.AdminView })));
 const AjustesView = lazy(() => import('./AjustesView').then((m) => ({ default: m.AjustesView })));
 const AppTour = lazy(() => import('./AppTour').then((m) => ({ default: m.AppTour })));
@@ -71,7 +73,8 @@ const ADMIN_NAV = [
   { id: 'equipos', label: 'Mapa de Equipos', icon: WashingMachine },
   { id: 'finanzas', label: 'Finanzas y Cortes', icon: BarChart3 },
   { id: 'gastos', label: 'Gastos y Ganancia', icon: Wallet },
-  { id: 'clientes', label: 'Clientes y Rifa', icon: Users },
+  { id: 'clientes', label: 'Clientes', icon: Users },
+  { id: 'rifas', label: 'Rifas', icon: Ticket },
   { id: 'usuarios', label: 'Usuarios', icon: UserCog },
 ] as const;
 
@@ -455,6 +458,12 @@ export function AdminPortal({
                   );
                 })}
               </div>
+
+              {activeTab === 'clientes' && (
+                <button type="button" className="btn btn-secondary" onClick={() => navigate('rifas')}>
+                  <Ticket size={16} aria-hidden="true" /> Ver rifas
+                </button>
+              )}
 
               {activeTab === 'resumen' && (
                 <button
@@ -856,18 +865,9 @@ export function AdminPortal({
             {activeTab === 'finanzas' && (
               <div style={{ display: 'grid', gap: 16 }} data-tour-page="finanzas">
                 <AdminView
-                  section="finanzas"
                   state={state}
                   branches={scopedBranchIds}
                   activeBranchId={activeBranchId}
-                  role={activeRole}
-                  onRunRaffleDraw={(branch, options) =>
-                    run(branch, {
-                      action: 'runRaffleDraw',
-                      year: options.year,
-                      notes: options.notes,
-                    })
-                  }
                 />
 
                 {scopeBranch === 'all' ? (
@@ -1067,7 +1067,7 @@ export function AdminPortal({
               </div>
             )}
 
-            {/* ================= TAB 4: CLIENTES Y RIFA ================= */}
+            {/* ================= TAB 4: CLIENTES ================= */}
             {activeTab === 'clientes' && (
               <div style={{ display: 'grid', gap: 16 }} data-tour-page="clientes">
                 <ClientesView
@@ -1081,21 +1081,11 @@ export function AdminPortal({
                   }
                   onSeedSampleCustomers={(branch) => run(branch, { action: 'seedSampleCustomers' })}
                 />
-                <AdminView
-                  section="rifa"
-                  state={state}
-                  branches={branchIds}
-                  activeBranchId={activeBranchId}
-                  role={activeRole}
-                  onRunRaffleDraw={(branch, options) =>
-                    run(branch, {
-                      action: 'runRaffleDraw',
-                      year: options.year,
-                      notes: options.notes,
-                    })
-                  }
-                />
               </div>
+            )}
+
+            {activeTab === 'rifas' && (
+              <div data-tour-page="rifas"><RafflesView state={state} practice={shared.isPracticeMode} /></div>
             )}
 
             {activeTab === 'usuarios' && staffPanel}
@@ -1670,7 +1660,7 @@ export function AdminPortal({
         )}
       </Suspense>
       <Suspense fallback={null}>
-        {tourOpen && (
+        {import.meta.env.DEV && tourOpen && (
           <AppTour
             mode="admin"
             branchId={activeBranchId}

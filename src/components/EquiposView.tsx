@@ -522,36 +522,38 @@ export function EquiposView({
         )}
       </dialog>
 
-      <details className="card workspace-disclosure">
-        <summary><Activity size={17} aria-hidden="true" /> LG ThinQ de prueba</summary>
-        <p className="muted">Datos simulados. Los equipos siguen en control manual.</p>
-        <div className="machine-grid">
-          {buildMockThinqPreviewFeed(
-            machines,
-            state.orders.filter((o) => o.branchId === branchId),
-          ).map((snap) => (
-            <article key={snap.machineId} className="machine-card">
-              <div className="machine-card-head">
-                <div>
-                  <strong className="machine-code">{snap.code}</strong>
-                  <span className="machine-name">{snap.name} · {snap.deviceProfile}</span>
+      {import.meta.env.DEV && (
+        <details className="card workspace-disclosure">
+          <summary><Activity size={17} aria-hidden="true" /> LG ThinQ de prueba</summary>
+          <p className="muted">Datos simulados. Los equipos siguen en control manual.</p>
+          <div className="machine-grid">
+            {buildMockThinqPreviewFeed(
+              machines,
+              state.orders.filter((o) => o.branchId === branchId),
+            ).map((snap) => (
+              <article key={snap.machineId} className="machine-card">
+                <div className="machine-card-head">
+                  <div>
+                    <strong className="machine-code">{snap.code}</strong>
+                    <span className="machine-name">{snap.name} · {snap.deviceProfile}</span>
+                  </div>
                 </div>
-              </div>
-              <div className="machine-card-meta">
-                <span>
-                  Estado ThinQ: <strong>{formatThinqStateLabel(snap)}</strong>
-                </span>
-                <span className="muted">
-                  {snap.remainingMinutes > 0
-                    ? `Tiempo restante estimado: ${snap.remainingMinutes} min`
-                    : 'Sin ciclo activo'}
-                  {snap.linkedFolio ? ` · Folio ${snap.linkedFolio}` : ''}
-                </span>
-              </div>
-            </article>
-          ))}
-        </div>
-      </details>
+                <div className="machine-card-meta">
+                  <span>
+                    Estado ThinQ: <strong>{formatThinqStateLabel(snap)}</strong>
+                  </span>
+                  <span className="muted">
+                    {snap.remainingMinutes > 0
+                      ? `Tiempo restante estimado: ${snap.remainingMinutes} min`
+                      : 'Sin ciclo activo'}
+                    {snap.linkedFolio ? ` · Folio ${snap.linkedFolio}` : ''}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

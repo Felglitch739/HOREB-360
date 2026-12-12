@@ -26,7 +26,7 @@ export type TourTabId =
   | 'admin'
   | 'ajustes';
 
-export type AdminTourTabId = 'resumen' | 'equipos' | 'finanzas' | 'gastos' | 'clientes' | 'ajustes';
+export type AdminTourTabId = 'resumen' | 'equipos' | 'finanzas' | 'gastos' | 'clientes' | 'rifas' | 'ajustes';
 
 export type GuidedAction =
   | { type: 'click'; selector: string; caption: string; onlyIfMissingSelector?: string; delayMs?: number }
@@ -67,7 +67,7 @@ export function createTrainingSandboxState(base = new Date()): DemoState {
   let state = createExampleState(base);
   const nowIso = base.toISOString();
 
-  // Sembrar clientes de lealtad y boleto de rifa en Lomas y Treviño
+  // Preparar clientes y boletos ficticios para el sorteo de práctica.
   const custRes = seedSampleCustomersForTesting(state, 'lomas', 'Modo Práctica', nowIso);
   if (custRes.ok) {
     state = custRes.state;
@@ -79,6 +79,32 @@ export function createTrainingSandboxState(base = new Date()): DemoState {
   for (const extra of extraCustomers) {
     const res = upsertCustomer(state, extra.branchId, extra, 'Modo Práctica', nowIso);
     if (res.ok) state = res.state;
+  }
+
+  const customers = state.customers ?? [];
+  const tickets = state.raffleTickets ?? [];
+  const year = Number(new Intl.DateTimeFormat('en', {
+    timeZone: 'America/Matamoros', year: 'numeric',
+  }).format(base));
+  if (customers.length > 0) {
+    const existing = tickets.filter((ticket) => ticket.year === year);
+    const extraTickets = Array.from({ length: Math.max(0, 20 - existing.length) }, (_, index) => {
+      const number = String(index + 1).padStart(4, '0');
+      const customer = customers[index % customers.length];
+      return {
+        id: `rt-practica-${year}-${number}`,
+        ticketCode: `DEMO-${year}-${number}`,
+        year,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerPhone: customer.phone,
+        orderId: `sorteo-practica-${number}`,
+        orderFolio: `DEMO-${number}`,
+        branchId: customer.createdBranchId ?? 'lomas' as const,
+        issuedAt: nowIso,
+      };
+    });
+    state = { ...state, raffleTickets: [...tickets, ...extraTickets] };
   }
 
   // Sembrar 44 máquinas de demostración (11+11 Lomas y 11+11 Treviño) con estados variados
@@ -741,11 +767,11 @@ export const WALKTHROUGH_FLOWS: readonly WalkthroughFlow[] = [
       },
       {
         tab: 'admin',
-        adminTab: 'clientes',
+        adminTab: 'rifas',
         selector: '[data-tour="admin-panel"]',
         title: 'Boletos para la rifa anual',
         description:
-          'Cada combo gratis canjeado y entregado suma un boleto para el sorteo del 23 de diciembre.',
+          'Cada combo gratis canjeado y entregado suma un boleto para el sorteo.',
       },
     ],
   },

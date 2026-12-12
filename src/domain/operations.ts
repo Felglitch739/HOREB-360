@@ -48,7 +48,7 @@ export type Operation =
   | { action: 'assignMachines'; orderId: string; machineIds: string[] }
   | { action: 'recordWhatsappSent'; orderId: string }
   | { action: 'upsertCustomer'; customer: { id?: string; name: string; phone: string; contactConsent: boolean } }
-  | { action: 'runRaffleDraw'; year?: number; notes?: string; winnerTicketId?: string }
+  | { action: 'runRaffleDraw'; year?: number; notes?: string }
   | { action: 'seedSampleCustomers' }
   | { action: 'runNightClosing'; closingDate?: string; enforce2300Rule?: boolean }
   | { action: 'confirmTransferBatch'; items: Array<{ lineId: string; reference?: string }> }
@@ -160,7 +160,6 @@ export function operate(
       return runManualRaffleDraw(state, branch, {
         year: operation.year,
         notes: operation.notes,
-        winnerTicketId: operation.winnerTicketId,
         actorLabel,
       });
     case 'seedSampleCustomers':

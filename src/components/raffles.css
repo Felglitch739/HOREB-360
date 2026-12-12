@@ -1,0 +1,280 @@
+.raffle-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.raffle-toolbar .field { margin: 0; max-width: 180px; }
+.raffle-toolbar p { margin: 0 0 0.55rem; }
+.raffle-toolbar a { margin-inline-start: auto; }
+
+.raffle-live {
+  --raffle-gold: #ffe7a5;
+  --raffle-ink: #0c1427;
+  --raffle-text: #f7f8ff;
+  --raffle-muted: #a9bad9;
+  --raffle-line: #ffffff28;
+
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: clamp(0.9rem, 2.5svh, 1.4rem);
+  padding: clamp(1.5rem, 4svh, 2.65rem) 1rem 2rem;
+  color: var(--raffle-text);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 32%, #233862 0%, transparent 54%),
+    radial-gradient(ellipse at 70% 66%, #172f42 0%, transparent 45%),
+    var(--raffle-ink);
+}
+
+.raffle-live header { display: grid; justify-items: center; }
+.raffle-live h1 {
+  margin: 0.32rem 0 0;
+  font-size: clamp(2.45rem, 7vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+.raffle-live p { margin: 0.45rem 0 0; }
+.raffle-live header p, .raffle-live .muted { color: var(--raffle-muted); }
+.raffle-live header p, .raffle-winning-code { font-variant-numeric: tabular-nums; }
+
+.raffle-live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--raffle-gold);
+  font-weight: 650;
+  font-size: 0.81rem;
+  letter-spacing: 0.04em;
+}
+
+.raffle-wheel {
+  position: relative;
+  width: min(calc(100% - 1.4rem), 470px, 50svh);
+  aspect-ratio: 1;
+  margin-block: 0.65rem 0.35rem;
+}
+
+.raffle-rim {
+  position: absolute;
+  inset: -3.4%;
+  border: 1px solid #ffe7a5a6;
+  border-radius: 50%;
+  background: conic-gradient(from 45deg, #916b35, #ffecb7, #a57836, #ffdf94, #916b35);
+  box-shadow: 0 18px 44px #080d1d99, 0 0 24px #cbb3732b;
+}
+
+.raffle-rim::before {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border-radius: inherit;
+  background: repeating-conic-gradient(#ffefb8 0deg 1deg, #202e49 1deg 9deg);
+}
+
+.raffle-rim::after {
+  content: "";
+  position: absolute;
+  inset: 3.7%;
+  border-radius: inherit;
+  background: #111b2e;
+}
+
+.raffle-wheel canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  transition: transform var(--spin-duration) cubic-bezier(0.11, 0.66, 0.095, 1);
+}
+
+.raffle-pointer {
+  position: absolute;
+  z-index: 1;
+  inset: -0.95rem auto auto 50%;
+  translate: -50%;
+  width: clamp(1.45rem, 5vw, 2.1rem);
+  height: clamp(1.65rem, 5.5vw, 2.25rem);
+  transform-origin: center 15%;
+  background: linear-gradient(#fff9de, #f2ba48);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.raffle-hub {
+  display: grid;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  place-items: center;
+  width: 17%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--raffle-gold);
+  background: radial-gradient(circle at 38% 30%, #30466d, #111b30 76%);
+  border: 2px solid var(--raffle-gold);
+  box-shadow: 0 3px 12px #040a19a8, inset 0 0 0 4px #111b30;
+}
+
+.raffle-hub svg { width: 43%; height: 43%; }
+
+.raffle-wheel.is-spinning .raffle-pointer {
+  animation: raffle-pointer-tick 390ms ease-out 12;
+}
+
+.raffle-wheel.has-winner .raffle-rim { box-shadow: 0 0 34px #ffd76c52, 0 18px 44px #080d1d99; }
+.raffle-wheel.has-winner .raffle-pointer { animation: raffle-pointer-land 370ms ease-out both; }
+
+.raffle-live .raffle-spin-button {
+  min-height: 48px;
+  gap: 0.55rem;
+  padding-inline: 1.35rem;
+  color: #1b1406;
+  background: var(--raffle-gold);
+  border: 1px solid #f0c86f;
+  border-radius: 999px;
+  font-weight: 730;
+  box-shadow: 0 7px 28px #ffda6d29;
+  transition: scale 140ms ease, background-color 140ms ease;
+}
+
+.raffle-live .raffle-spin-button:not(:disabled):hover { background: #fff2ca; }
+.raffle-live .raffle-spin-button:not(:disabled):active { scale: 0.96; }
+.raffle-live :is(button, summary):focus-visible { outline: 2px solid #fff5d0; outline-offset: 4px; }
+
+.raffle-spin-progress {
+  width: min(170px, 55%);
+  height: 3px;
+  margin-top: -0.7rem;
+  border-radius: 99px;
+  background: var(--raffle-line);
+  overflow: hidden;
+}
+
+.raffle-spin-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--raffle-gold);
+  transform-origin: left;
+  animation: raffle-progress var(--spin-duration) linear both;
+}
+
+.raffle-result {
+  z-index: 1;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 0.38rem;
+  width: min(100%, 470px);
+  padding: 1rem 1.35rem;
+  color: var(--raffle-text);
+  background: linear-gradient(158deg, #28395d, #152039);
+  border: 1px solid #ffe7a585;
+  border-radius: 20px;
+  box-shadow: 0 14px 44px #080d1d92, 0 0 28px #dba94c20;
+  animation: raffle-result-in 440ms cubic-bezier(0.15, 0.82, 0.2, 1) both;
+}
+
+.raffle-medal {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: #fff1c4;
+  background: #754d2f;
+  border: 1px solid #f5cf82;
+  border-radius: 50%;
+  animation: raffle-result-in 550ms 75ms ease-out both;
+}
+
+.raffle-result p { margin: 0; color: var(--raffle-gold); font-size: 0.82rem; font-weight: 650; }
+.raffle-result strong {
+  max-width: 100%;
+  font-size: clamp(1.65rem, 5vw, 2.55rem);
+  line-height: 1.1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.raffle-winning-code { color: var(--raffle-muted); font-weight: 650; letter-spacing: 0.055em; }
+
+.raffle-confetti {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.raffle-confetti i {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  width: 0.56rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  background: var(--piece-color);
+  animation: raffle-confetti-flight var(--fall-time) var(--delay) cubic-bezier(.16,.6,.32,1) both;
+}
+
+.raffle-confetti i:nth-child(3n) { width: 0.52rem; height: 0.52rem; border-radius: 50%; }
+
+.raffle-participants { width: min(100%, 470px); color: var(--raffle-muted); text-align: left; }
+.raffle-participants summary { cursor: pointer; padding: 0.45rem 0.2rem; }
+.raffle-participants ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  max-height: 13rem;
+  overflow: auto;
+  padding: 0.6rem;
+  list-style: none;
+}
+.raffle-participants li { padding: 0.25rem 0.45rem; border: 1px solid var(--raffle-line); border-radius: 6px; }
+
+@keyframes raffle-pointer-tick {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: -13deg; }
+  42% { rotate: 4deg; }
+}
+
+@keyframes raffle-pointer-land {
+  0% { scale: 1 1; }
+  30% { scale: 1.18 0.86; }
+  100% { scale: 1 1; }
+}
+
+@keyframes raffle-progress {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+
+@keyframes raffle-result-in {
+  from { transform: translateY(10px) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes raffle-confetti-flight {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10% { opacity: 1; }
+  40% { transform: translate(calc(var(--travel-x) * 0.5), var(--lift)) rotate(calc(var(--twist) * 0.6)); }
+  78% { opacity: 1; }
+  100% { transform: translate(var(--travel-x), 62vh) rotate(var(--twist)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .raffle-wheel canvas, .raffle-live .raffle-spin-button { transition: none; }
+  .raffle-wheel.is-spinning .raffle-pointer, .raffle-wheel.has-winner .raffle-pointer,
+  .raffle-spin-progress span, .raffle-result, .raffle-medal { animation: none; }
+  .raffle-confetti { display: none; }
+}

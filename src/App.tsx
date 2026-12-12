@@ -214,13 +214,6 @@ export function App({
     return run(branch, { action: 'seedSampleCustomers' });
   }
 
-  function handleRunRaffleDraw(
-    branch: BranchId,
-    options: { year?: number; notes?: string },
-  ) {
-    return run(branch, { action: 'runRaffleDraw', year: options.year, notes: options.notes });
-  }
-
   function handleConfirmTransferBatch(
     branch: BranchId,
     items: Array<{ lineId: string; reference?: string }>,
@@ -511,8 +504,6 @@ export function App({
                 state={state}
                 branches={visibleBranches.map((branch) => branch.id)}
                 activeBranchId={activeBranchId}
-                role={effectiveRole}
-                onRunRaffleDraw={handleRunRaffleDraw}
               />
             )}
 
@@ -563,7 +554,7 @@ export function App({
           />
         )}
 
-        {tourOpen && (
+        {import.meta.env.DEV && tourOpen && (
           <AppTour
             mode="pos"
             branchId={activeBranchId}

@@ -303,14 +303,16 @@ export function AdminFloorPlan({
             </div>
           </div>
           <div className="card-title-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setShowThinq((prev) => !prev)}
-            >
-              <Activity size={15} aria-hidden="true" />
-              {showThinq ? 'Ocultar ThinQ' : 'ThinQ de prueba'}
-            </button>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowThinq((prev) => !prev)}
+              >
+                <Activity size={15} aria-hidden="true" />
+                {showThinq ? 'Ocultar ThinQ' : 'ThinQ de prueba'}
+              </button>
+            )}
             <button type="button" data-tour-id="floor-add-machine-btn" className="btn btn-primary btn-sm" onClick={openNewMachine}>
               <Plus size={15} aria-hidden="true" /> Agregar equipo
             </button>
@@ -593,7 +595,7 @@ export function AdminFloorPlan({
       })}
 
       {/* Optional LG ThinQ preview */}
-      {showThinq && (
+      {import.meta.env.DEV && showThinq && (
         <section className="card">
           <h2 className="card-title">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>

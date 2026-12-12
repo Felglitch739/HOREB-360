@@ -4,7 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useStat
 import { createClient, FunctionsHttpError, type Session } from '@supabase/supabase-js';
 import { Eye, EyeOff, WashingMachine } from 'lucide-react';
 import { operate, type Operation } from './domain/operations';
-import { BRANCHES } from './domain/rules';
+import { BRANCHES, getEligibleRaffleTickets, runManualRaffleDraw } from './domain/rules';
 import { createTrainingSandboxState } from './domain/sandboxManual';
 import {
   enqueueOfflineOperation,
@@ -56,6 +56,12 @@ const App = lazy(() => import('./App').then((module) => ({ default: module.App }
 const AdminPortal = lazy(() =>
   import('./components/AdminPortal').then((module) => ({ default: module.AdminPortal })),
 );
+
+const LiveRaffle = lazy(() => import('./components/RafflesView').then((module) => ({ default: module.LiveRaffle })));
+const raffleQuery = new URLSearchParams(window.location.search);
+const liveYear = Number(raffleQuery.get('sorteo'));
+const practiceRequested = raffleQuery.get('practica') === '1';
+const practiceDraw = import.meta.env.DEV && practiceRequested;
 
 const url = import.meta.env.VITE_SUPABASE_URL || 'https://mekjctargwhadpyezqjc.supabase.co';
 const key =
@@ -570,6 +576,7 @@ export function Root() {
   }
 
   function startPractice() {
+    if (!import.meta.env.DEV) return;
     setPracticeState((prev) => prev ?? createTrainingSandboxState());
     setPracticeMode(true);
   }
@@ -605,6 +612,15 @@ export function Root() {
     }
   }
 
+  if (practiceRequested && !import.meta.env.DEV) {
+    return (
+      <main className="auth-panel">
+        <p>Este enlace de práctica ya no está disponible.</p>
+        <a className="btn btn-primary" href={window.location.pathname}>Volver a HOREB 360</a>
+      </main>
+    );
+  }
+
   if (session && rows?.length && memberships.length > 0) {
     const roles: Partial<Record<BranchId, BranchRole>> = Object.fromEntries(
       memberships.map((entry) => [entry.branch_id, entry.role]),
@@ -621,7 +637,7 @@ export function Root() {
           )
         : { combinedState: combineBranches(rows, globalRecords) };
 
-    const activePractice = practiceMode && practiceState !== null;
+    const activePractice = import.meta.env.DEV && practiceMode && practiceState !== null;
 
     const executePractice: SharedWorkspace['execute'] = async (branch, operation) => {
       const current = practiceState ?? createTrainingSandboxState();
@@ -659,6 +675,42 @@ export function Root() {
       syncNow,
       signOut: () => void signOut(),
     };
+
+    if (Number.isInteger(liveYear) && liveYear >= 2025 && liveYear <= 2100) {
+      if (!hasSupervisorRole) {
+        return <main className="auth-panel"><p>Solo Dirección puede abrir el sorteo.</p></main>;
+      }
+      const raffleState = practiceDraw ? practiceState ?? createTrainingSandboxState() : effective.combinedState;
+      const tickets = getEligibleRaffleTickets(raffleState, liveYear).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      const supervisorBranch = BRANCHES.find((branch) => roles[branch.id] === 'supervisor');
+
+      return (
+        <Suspense fallback={<main className="auth-panel"><p role="status">Cargando sorteo…</p></main>}>
+          <LiveRaffle
+            year={liveYear}
+            tickets={tickets}
+            practice={practiceDraw}
+            online={isOnline}
+            reload={reload}
+            draw={async (ids, request) => {
+              if (practiceDraw && supervisorBranch) {
+                const result = runManualRaffleDraw(raffleState, supervisorBranch.id, { year: liveYear });
+                return result.ok ? { result: result.data } : { error: result.error };
+              }
+              const { data, error: failure } = await client.rpc('horeb_live_raffle', {
+                p_year: liveYear, p_tickets: ids, p_request: request,
+              });
+              if (failure?.code === 'P0001') return { error: failure.message };
+              if (failure?.code === '42501') return { error: 'Tu cuenta no puede realizar el sorteo.' };
+              if (failure || !data) {
+                return { error: 'No se pudo confirmar el sorteo. Reintenta para consultar la misma solicitud.', retrySame: true };
+              }
+              return { result: mapDbRaffleDraw(data as DbRaffleDrawRow) };
+            }}
+          />
+        </Suspense>
+      );
+    }
 
     if (hasSupervisorRole && workspaceMode === 'admin') {
       return (

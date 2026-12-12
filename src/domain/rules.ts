@@ -2004,7 +2004,7 @@ export function getEligibleRaffleTickets(state: DemoState, year: number): Raffle
 export function runManualRaffleDraw(
   state: DemoState,
   branchId: BranchId,
-  options: { year?: number; notes?: string; winnerTicketId?: string; actorLabel?: string; now?: string } = {},
+  options: { year?: number; notes?: string; actorLabel?: string; now?: string } = {},
 ): DomainResult<RaffleDraw> {
   const now = options.now ?? new Date().toISOString();
   const year = options.year ?? new Date(now).getFullYear();
@@ -2013,12 +2013,7 @@ export function runManualRaffleDraw(
     return { ok: false, error: `No hay boletos elegibles disponibles para la rifa ${year}.` };
   }
 
-  const picked = options.winnerTicketId
-    ? eligible.find((t) => t.id === options.winnerTicketId)
-    : eligible[Math.floor(Math.random() * eligible.length)];
-  if (!picked) {
-    return { ok: false, error: 'El boleto seleccionado no es elegible para este sorteo.' };
-  }
+  const picked = eligible[Math.floor(Math.random() * eligible.length)];
 
   const actorLabel = options.actorLabel?.trim() || 'Supervisión';
   const draw: RaffleDraw = {

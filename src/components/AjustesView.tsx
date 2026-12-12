@@ -607,7 +607,7 @@ export function AjustesView({
             <h2 className="card-title">
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 {isSupervisor ? <ShieldCheck size={18} aria-hidden="true" /> : <UserCheck size={18} aria-hidden="true" />}
-                Cuenta y práctica
+                {import.meta.env.DEV ? 'Cuenta y práctica' : 'Cuenta'}
               </span>
             </h2>
             <p className="muted" style={{ marginTop: 0 }}>
@@ -629,15 +629,17 @@ export function AjustesView({
               </div>
             )}
             <div className="order-actions" style={{ flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                data-tour-id="ajustes-manual-btn"
-                onClick={onStartTour}
-              >
-                <Compass size={16} aria-hidden="true" />
-                Manual interactivo
-              </button>
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  data-tour-id="ajustes-manual-btn"
+                  onClick={onStartTour}
+                >
+                  <Compass size={16} aria-hidden="true" />
+                  Manual interactivo
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary"

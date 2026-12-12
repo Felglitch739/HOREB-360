@@ -96,7 +96,7 @@ describe('AppTour docking and safety helpers', () => {
     expect(canExecuteTourAction(true, false)).toBe(true);
   });
 
-  it('provides valid fallback selectors for every step including admin clientes step', () => {
+  it('provides valid fallback selectors for every step including the admin raffle step', () => {
     for (const flow of WALKTHROUGH_FLOWS) {
       for (const step of flow.steps) {
         expect(resolveStepSelectors(step, 'pos').length).toBeGreaterThan(0);
@@ -107,6 +107,6 @@ describe('AppTour docking and safety helpers', () => {
     const loyaltyFlow = WALKTHROUGH_FLOWS.find((f) => f.id === 'clientes-lealtad');
     const step3 = loyaltyFlow?.steps[2];
     expect(step3).toBeDefined();
-    expect(resolveStepSelectors(step3!, 'admin')).toContain('[data-tour-page="clientes"]');
+    expect(resolveStepSelectors(step3!, 'admin')).toContain('[data-tour-page="rifas"]');
   });
 });
