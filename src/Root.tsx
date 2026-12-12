@@ -38,6 +38,7 @@ import {
 } from './domain/sharedState';
 import type { BranchId, Customer, DemoState, Order } from './domain/types';
 import { useBrandTheme } from './theme';
+import { StaffPanel } from './components/StaffPanel';
 
 const ACTIVE_BRANCH_IDS = new Set<BranchId>(BRANCHES.map((b) => b.id));
 function readLegacyOfflineEdits(userId: string): string | null {
@@ -103,6 +104,7 @@ export interface SharedWorkspace {
 
 export function Root() {
   const { theme, setTheme } = useBrandTheme();
+  const [ownerId, setOwnerId] = useState<string>();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [rows, setRows] = useState<BranchRow[] | null>(null);
@@ -402,8 +404,17 @@ export function Root() {
     }
 
     void reload();
+    let current = true;
+    void client.from('horeb_owner').select('user_id').eq('user_id', userId).maybeSingle()
+      .then(({ data }) => {
+        if (current) setOwnerId(data?.user_id);
+      });
     const interval = window.setInterval(() => refreshWorkspace(userId), 8000);
-    return () => window.clearInterval(interval);
+    return () => {
+      current = false;
+      setOwnerId(undefined);
+      window.clearInterval(interval);
+    };
   }, [reload, session?.user.id]);
 
   function merge(row: BranchRow) {
@@ -655,6 +666,9 @@ export function Root() {
           <AdminPortal
             shared={sharedProps}
             sharedNotice={error}
+            staffPanel={ownerId === session.user.id && !activePractice
+              ? <StaffPanel client={client} />
+              : undefined}
             theme={theme}
             onSetTheme={setTheme}
             onSwitchToEmployeeView={() => setWorkspaceMode('pos')}

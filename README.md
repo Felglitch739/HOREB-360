@@ -43,3 +43,9 @@ El **Manual interactivo**, en Ajustes, lee de manera opcional cada paso con la v
 
 - [Custom-POS (MIT)](https://github.com/TiredofSleep/Custom-POS) sirvió como referencia para reportes de sucursales.
 - [Olgax POS (MIT)](https://github.com/OLGAX-com/olgax-pos) sirvió como referencia para pagos divididos.
+
+## Administración de usuarios
+
+En Dirección → Usuarios, la cuenta propietaria puede dar de alta empleados y administradores, asignar un rol por sucursal y retirar o restablecer el acceso. Quitar todo acceso conserva la cuenta y su historial. Las operaciones compartidas siguen usando las membresías vigentes. Una copia que ya se descargó a un dispositivo sin conexión solo se actualiza cuando vuelve a comunicarse con el servidor.
+
+Para habilitar el panel, aplica la migración de propietario, despliega la función `horeb-staff` con validación de sesión dentro de la función y configura una fila en `public.horeb_owner` desde el entorno administrativo. El propietario debe tener una cuenta en Auth y una membresía de supervisión. La asignación del propietario usa el UUID de Auth. El panel permite crear cuentas con contraseña inicial y el personal puede cambiarla en Ajustes.

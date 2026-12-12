@@ -709,9 +709,6 @@ export function AjustesView({
                   {updatingPwd ? 'Guardando…' : 'Guardar contraseña'}
                 </button>
               </form>
-              <small className="muted" style={{ display: 'block', marginTop: 10 }}>
-                Altas de empleados y permisos (<code>horeb_memberships</code>) se hacen directo en Supabase Auth.
-              </small>
             </section>
           )}
 

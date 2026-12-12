@@ -1,5 +1,5 @@
 import { SyncRejectionNotice } from './SharedStatus';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -18,6 +18,7 @@ import {
   Settings,
   Store,
   Users,
+  UserCog,
   Wallet,
   WashingMachine,
   X,
@@ -71,6 +72,7 @@ const ADMIN_NAV = [
   { id: 'finanzas', label: 'Finanzas y Cortes', icon: BarChart3 },
   { id: 'gastos', label: 'Gastos y Ganancia', icon: Wallet },
   { id: 'clientes', label: 'Clientes y Rifa', icon: Users },
+  { id: 'usuarios', label: 'Usuarios', icon: UserCog },
 ] as const;
 
 type AdminTabId = (typeof ADMIN_NAV)[number]['id'] | 'ajustes';
@@ -87,6 +89,7 @@ function formatSpanishDate(date: Date): string {
 interface AdminPortalProps {
   shared: SharedWorkspace;
   sharedNotice?: string;
+  staffPanel?: ReactNode;
   theme: BrandTheme;
   onSetTheme: (theme: BrandTheme) => void;
   onSwitchToEmployeeView: () => void;
@@ -98,6 +101,7 @@ interface AdminPortalProps {
 export function AdminPortal({
   shared,
   sharedNotice,
+  staffPanel,
   theme,
   onSetTheme,
   onSwitchToEmployeeView,
@@ -113,7 +117,8 @@ export function AdminPortal({
   const [focusedBranch, setFocusedBranch] = useState<BranchId>(
     visibleBranches[0]?.id ?? state.activeBranchId,
   );
-  const [activeTab, setActiveTab] = useState<AdminTabId>('resumen');
+  const [selectedTab, setActiveTab] = useState<AdminTabId>('resumen');
+  const activeTab = selectedTab === 'usuarios' && !staffPanel ? 'resumen' : selectedTab;
   const [pipelineFilter, setPipelineFilter] = useState<PipelineFilter>('activas');
   const [inspectBranchId, setInspectBranchId] = useState<BranchId | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('caja');
@@ -328,7 +333,7 @@ export function AdminPortal({
         <div className="workspace-menu" id="admin-workspace-menu">
           <div className="nav-heading">Dirección</div>
           <nav className="workspace-nav" aria-label="Secciones de administración">
-            {ADMIN_NAV.map(({ id, label, icon: Icon }) => (
+            {ADMIN_NAV.filter(({ id }) => id !== 'usuarios' || staffPanel).map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -1092,6 +1097,8 @@ export function AdminPortal({
                 />
               </div>
             )}
+
+            {activeTab === 'usuarios' && staffPanel}
 
             {/* ================= TAB 5: AJUSTES ================= */}
             {activeTab === 'ajustes' && (
