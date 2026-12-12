@@ -55,7 +55,7 @@ Deno.serve(async (request) => {
     return reply({ error: 'Selecciona un permiso válido por sucursal.' }, 422);
   }
 
-  const { error } = await admin.auth.admin.createUser({
+  const { data, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
@@ -65,6 +65,18 @@ Deno.serve(async (request) => {
     return reply({ error: 'Ya existe una cuenta con ese correo. Revisa la lista de usuarios.' }, 409);
   }
   if (error?.code === 'weak_password') return reply({ error: 'Elige una contraseña más fuerte.' }, 422);
-  if (error) return reply({ error: 'No se pudo crear la cuenta. Vuelve a intentar.' }, 502);
+  if (error || !data.user) return reply({ error: 'No se pudo crear la cuenta. Vuelve a intentar.' }, 502);
+  const { data: memberships, error: membershipError } = await admin.from('horeb_memberships')
+    .select('branch_id,role').eq('user_id', data.user.id);
+  if (membershipError) {
+    return reply({ error: 'La cuenta se creó, pero no se pudieron comprobar sus permisos. Revisa el directorio.' }, 502);
+  }
+  if (memberships.length !== Object.keys(permissions).length ||
+    memberships.some(({ branch_id, role }) => permissions[branch_id] !== role)) {
+    const removal = await admin.auth.admin.deleteUser(data.user.id);
+    return reply({ error: removal.error
+      ? 'No se pudieron completar los permisos. Contacta a soporte.'
+      : 'No se pudieron asignar los permisos. Vuelve a intentar.' }, 502);
+  }
   return reply({ ok: true }, 201);
 });
